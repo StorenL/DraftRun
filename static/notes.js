@@ -122,18 +122,29 @@
 
   function resolve(note) {
     var block = document.querySelector('[data-block="' + note.block + '"]');
-    if (!block) return { block: null, range: null, stale: true };
-    var text = blockText(block);
+    if (!block) return { block: null, start: -1, end: -1, stale: true };
+
+    // 校验必须用文章的真实文字（含 mark 里的字）。用排除 mark 的文本会
+    // 造成误判：批注画上 mark 之后，那段文字就不在自己的校验范围里了。
+    var text = block.textContent || "";
     var start = note.start;
     var end = note.end;
     if (text.slice(start, end) !== note.quote) {
       var at = text.indexOf(note.quote);
-      if (at < 0) return { block: block, range: null, stale: true };
+      if (at < 0) {
+        return { block: block, start: -1, end: -1, stale: true };
+      }
       start = at;
       end = at + note.quote.length;
     }
-    var range = rangeFromOffsets(block, start, end);
-    return { block: block, range: range, stale: !range };
+    return { block: block, start: start, end: end, stale: false };
+  }
+
+  // 点卡片时定位到那条批注：先找它自己的 mark，找不到再退回整段
+  function scrollToNote(note) {
+    var mark = document.querySelector('.note-mark[data-note-id="' + note.id + '"]');
+    var target = mark || document.querySelector('[data-block="' + note.block + '"]');
+    if (target) target.scrollIntoView({ block: "center", behavior: "smooth" });
   }
 
   /* ---------------------------------------------------------------- 高亮 */
@@ -148,16 +159,20 @@
 
     notes.forEach(function (note) {
       var got = resolve(note);
-      if (!got.range) return;
+      if (got.stale) return;
+      // 上面已经把旧 mark 全部摊开，此刻 DOM 是干净文字，
+      // 用偏移量重新建 Range 才不会错位
+      var range = rangeFromOffsets(got.block, got.start, got.end);
+      if (!range) return;
       var mark = document.createElement("mark");
       mark.className =
         "note-mark note-mark--" + note.visibility + " note-mark--" + note.status;
       mark.dataset.noteId = note.id;
       mark.title = note.body;
       try {
-        var frag = got.range.extractContents();
+        var frag = range.extractContents();
         mark.appendChild(frag);
-        got.range.insertNode(mark);
+        range.insertNode(mark);
       } catch (e) {
         /* 跨块选区之类，跳过 */
       }
@@ -217,12 +232,7 @@
       el.addEventListener("click", function (ev) {
         var act = ev.target.getAttribute("data-act");
         if (!act) {
-          if (got.range) {
-            got.range.startContainer.parentElement.scrollIntoView({
-              block: "center",
-              behavior: "smooth",
-            });
-          }
+          scrollToNote(note);
           return;
         }
         ev.stopPropagation();
