@@ -649,31 +649,37 @@ a {
   text-decoration: none;
 }
 
-/* Read more 的箭头拖尾：静止时完全不显示，悬停才从左侧淡入 */
+/* Read more 的箭头拖尾：静止时不显示，悬停时从左往右依次出现、依次消失 */
 .trail {
   position: relative;
   display: inline-block;
   flex: none;
   width: 54px;
   height: 18px;
-  opacity: 0;
-  transform: translateX(-4px);
-  transition:
-    opacity 0.22s var(--ease-out),
-    transform 0.3s var(--ease);
-}
-.readmore:hover .trail {
-  opacity: 1;
-  transform: none;
 }
 .trail svg {
   position: absolute;
   top: 0;
   height: 18px;
   color: var(--link);
+  opacity: 0;
+  transform: translateX(-3px);
   transition:
-    opacity 0.35s var(--ease-out),
-    transform 0.35s var(--ease);
+    opacity 0.24s var(--ease-out),
+    transform 0.32s var(--ease-out);
+}
+/* 延迟写在基础态：进和出都按 左 → 右 的顺序 */
+.trail svg:nth-child(1) {
+  transition-delay: 0s;
+}
+.trail svg:nth-child(2) {
+  transition-delay: 0.05s;
+}
+.trail svg:nth-child(3) {
+  transition-delay: 0.1s;
+}
+.trail svg:nth-child(4) {
+  transition-delay: 0.15s;
 }
 .trail__lead {
   left: 0;
@@ -682,7 +688,6 @@ a {
 }
 .trail__ghost {
   width: 11px;
-  opacity: 0;
 }
 .trail__ghost:nth-child(2) {
   left: 22px;
@@ -693,17 +698,11 @@ a {
 .trail__ghost:nth-child(4) {
   left: 42px;
 }
-/* 延迟写在基础态，出场和退场都按左→右的顺序，退场不再是倒着消失 */
-.trail__ghost:nth-child(2) {
-  transition-delay: 0s;
-}
-.trail__ghost:nth-child(3) {
-  transition-delay: 0.05s;
-}
-.trail__ghost:nth-child(4) {
-  transition-delay: 0.1s;
+.readmore:hover .trail svg {
+  transform: none;
 }
 .readmore:hover .trail__lead {
+  opacity: 1;
   color: var(--link);
 }
 .readmore:hover .trail__ghost:nth-child(2) {
