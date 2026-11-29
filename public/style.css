@@ -530,9 +530,7 @@ a {
 :root[data-theme="dark"] .promo__btn span {
   background: rgba(0, 0, 0, 0.18);
 }
-.promo__btn:hover span {
-  transform: translateX(5px);
-}
+/* 方块保持不动，动画交给里面的箭头 */
 
 /* 右侧涂鸦：比列宽，往左上方溢出去 */
 .hero__art {
@@ -930,8 +928,27 @@ a {
 .sub__btn:hover svg {
   transform: translateX(3px);
 }
+/* 箭头自己在悬停时向右抖一下，容器不动 */
+@keyframes arrow-nudge {
+  0% {
+    transform: translateX(0);
+  }
+  28% {
+    transform: translateX(4px);
+  }
+  50% {
+    transform: translateX(1px);
+  }
+  72% {
+    transform: translateX(3px);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+.promo__btn:hover svg,
 .showmore:hover svg {
-  transform: translateY(3px);
+  animation: arrow-nudge 0.55s var(--ease-out);
 }
 .footer__social a svg {
   transition: transform 0.3s var(--ease);
