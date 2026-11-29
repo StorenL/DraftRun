@@ -1,0 +1,1829 @@
+<!doctype html>
+<html lang="zh-CN" data-slug="android-gradle-plugin">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>从 assembleDebug 到 APK：Android Gradle 插件是怎么工作的 · 潦草地</title>
+    <meta name="description" content="任务图、变体与最终产物" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem("lc-theme");
+          if (t !== "light" && t !== "dark") {
+            t = window.matchMedia("(prefers-color-scheme: dark)").matches
+              ? "dark"
+              : "light";
+          }
+          document.documentElement.dataset.theme = t;
+        } catch (e) {}
+      })();
+    </script>
+    <link rel="canonical" href="https://draft.run/posts/android-gradle-plugin" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="潦草地" />
+    <meta property="og:title" content="从 assembleDebug 到 APK：Android Gradle 插件是怎么工作的" />
+    <meta property="og:description" content="任务图、变体与最终产物" />
+    <meta property="og:url" content="https://draft.run/posts/android-gradle-plugin" />
+    <meta property="og:locale" content="zh_CN" />
+    <meta name="twitter:card" content="summary" />
+    <link rel="alternate" type="application/rss+xml" title="潦草地" href="https://draft.run/rss.xml" />    <link rel="stylesheet" href="/style.css?v=1582d0a9" />
+  </head>
+
+  <body>
+    <a class="skip-link" href="#main">跳到正文</a>
+
+    <header class="header" data-header>
+      <div class="shell">
+        <a class="brand" href="/" aria-label="潦草地">
+          潦草地
+          <svg class="brand__scratch" viewBox="0 0 90 10" preserveAspectRatio="none" aria-hidden="true">
+            <path
+              d="M2 6q11-5 22 0t22 0t22 0t20 0"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.6"
+              stroke-linecap="round"
+            />
+          </svg>
+        </a>
+
+        <nav class="nav" aria-label="主导航">
+          <a href="/">文章</a>
+          <a href="/#categories">分类</a>
+          <a href="/#about">关于</a>
+        </nav>
+
+        <div class="header__tools">
+          <button class="icon-btn" type="button" aria-label="搜索" data-search>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <circle cx="10.5" cy="10.5" r="6.5" />
+              <path d="m19.5 19.5-4-4" />
+            </svg>
+          </button>
+          <button class="icon-btn" type="button" data-theme-toggle aria-label="切换到暗色">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" />
+            </svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4" />
+            </svg>
+          </button>
+          <a class="icon-btn" href="/rss.xml" aria-label="RSS">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16" />
+              <circle cx="5" cy="19" r="1.6" fill="currentColor" stroke="none" />
+            </svg>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <div class="wrap post-head">
+        <p class="post-kicker">Android</p>
+        <h1 class="post-title">从 assembleDebug 到 APK：Android Gradle 插件是怎么工作的</h1>
+        <p class="post-dek">任务图、变体与最终产物</p>
+        <p class="post-meta">
+          <span>Android</span>
+          <span class="sep">·</span>
+          <span>约 45 分钟</span>
+        </p>
+        <hr class="rule" />
+      </div>
+
+      <div class="wrap post-layout">
+        <div class="post-main">
+          <article class="prose">
+            <figure data-block="0" class="prose-figure"><img src="/images/android-gradle-plugin/00-cover.webp" alt="封面：从 assembleDebug 到 APK" loading="lazy" /></figure>
+
+<p data-block="1">CI 上有一行日志很常见：</p>
+
+<div data-block="2" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">TEXT</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">BUILD SUCCESSFUL in 51s</span>
+<span class="line">54 actionable tasks: 45 executed, 5 from cache, 4 up-to-date</span></code></pre>
+            </div>
+
+<p data-block="3">这是一个最小的示例工程：单个 Activity，只依赖 <code>androidx.core</code>，跑的是 <code>:app:assemblePaidRelease</code>。同一台机器上，<code>assembleFreeDebug</code> 是 44 个 actionable task，带 <code>clean</code> 的一次构建约 12 秒；打开 R8 与资源收缩之后，release 变成 51 秒，APK 从 2,019 KB 掉到 58 KB。</p>
+
+<p data-block="4">另一行日志也很常见：</p>
+
+<div data-block="5" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">TEXT</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">Plugin [id: &#x27;com.android.application&#x27;, version: &#x27;9.5.3&#x27;] was not found in any of the following sources:</span></code></pre>
+            </div>
+
+<p data-block="6">这两条日志说的是同一件事的两个方向：一头是 AGP 把多少东西塞进了这 51 秒；另一头是当它找不到自己时，你该去哪里找原因。</p>
+
+<p data-block="7">这篇文章只用一个最小工程，把 Android Gradle 插件拆开：它在哪里、做了哪些任务、怎么把源码和资源变成 APK、插件可以接在哪些点上、版本与错误该怎么读。文中所有任务名、路径、体积和耗时都来自这次实测；机器不同，绝对值会变，比例和顺序不会。</p>
+
+<h2 data-block="8" id="1-gradle">
+              1. 先把它放回 Gradle 里
+              <a class="anchor" href="#1-gradle">链接到此标题</a>
+            </h2>
+
+<p data-block="9">严格说，AGP 是 Gradle 的一个插件。Gradle 负责构建引擎：解析 <code>settings.gradle.kts</code>、评估构建脚本、解析依赖、维护任务图、决定哪些任务可以跳过、把结果写进缓存。AGP 负责 Android 的那部分语义：变体、资源、清单、Dex、打包、签名，以及和 SDK 工具链的对接。官方文档把 AGP 称为 “the official build system for Android applications”，是把这两个东西合起来算的。</p>
+
+<p data-block="10">把这句话再压一次：AGP 的核心工作，是把 Android 的构建语义翻译成 Gradle 能调度的任务图，并在这张图上提供变体、资源和产物的扩展点。</p>
+
+<p data-block="11">这个区分不是文字游戏。它直接决定你遇到问题时该看哪一层：</p>
+
+<ul data-block="12"><li>依赖冲突、配置缓存、任务没跑、构建扫描，先看 Gradle；</li><li><code>namespace</code> 没写、资源重复、Dex 方法数、签名方案，先看 AGP；</li><li><code>aapt2</code>、<code>d8</code>、<code>r8</code>、<code>apksigner</code> 的具体报错，看 AGP 调用的那个工具。</li></ul>
+
+<figure data-block="13" class="prose-figure"><img src="/images/android-gradle-plugin/01-phases.webp" alt="插件先是坐标，再是三个相位" loading="lazy" /></figure>
+
+<blockquote data-block="14"><p>图里上半部分是 <code>plugins { }</code> 一行最终落到的五个位置；下半部分是 Gradle 的三个相位，以及 AGP 在每个相位里做的事。</p></blockquote>
+
+<h3 data-block="15" id="plugins">一行 <code>plugins { }</code> 是怎么变成代码的</h3>
+
+<p data-block="16">在模块的 <code>build.gradle.kts</code> 里写：</p>
+
+<div data-block="17" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">KOTLIN</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">plugins {</span>
+<span class="line">    <span class="tok-fn">id</span>(<span class="tok-str">&quot;com.android.application&quot;</span>) version <span class="tok-str">&quot;9.5.3&quot;</span></span>
+<span class="line">}</span></code></pre>
+            </div>
+
+<p data-block="18">Gradle 并不会去搜一个叫 <code>com.android.application</code> 的 jar。它先按 plugin marker 的约定，去仓库里找这个坐标：</p>
+
+<div data-block="19" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">TEXT</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">com.android.application:com.android.application.gradle.plugin:9.5.3</span></code></pre>
+            </div>
+
+<p data-block="20">这个 POM 里只有一条有效依赖：</p>
+
+<div data-block="21" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">XML</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">&lt;dependency&gt;</span>
+<span class="line">  &lt;groupId&gt;com.android.tools.build&lt;/groupId&gt;</span>
+<span class="line">  &lt;artifactId&gt;gradle&lt;/artifactId&gt;</span>
+<span class="line">  &lt;version&gt;9.5.3&lt;/version&gt;</span>
+<span class="line">&lt;/dependency&gt;</span></code></pre>
+            </div>
+
+<p data-block="22">也就是说，plugin id 只是入口，真正被下载的是 <code>com.android.tools.build:gradle</code>。这个 POM 还解释了 <code>Plugin ... was not found</code> 的绝大多数原因：<code>pluginManagement.repositories</code> 里没有 <code>google()</code>，或者版本号在 Google Maven 上不存在，或者构建处于 <code>--offline</code>。错误信息里列的 “following sources” 就是 Gradle 实际查过的仓库，按顺序看一遍，通常比在网上搜报错快。</p>
+
+<p data-block="23"><code>settings.gradle.kts</code> 里对应的一段：</p>
+
+<div data-block="24" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">KOTLIN</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">pluginManagement {</span>
+<span class="line">    repositories {</span>
+<span class="line">        <span class="tok-fn">google</span>()</span>
+<span class="line">        <span class="tok-fn">mavenCentral</span>()</span>
+<span class="line">        <span class="tok-fn">gradlePluginPortal</span>()</span>
+<span class="line">    }</span>
+<span class="line">    <span class="tok-fn">includeBuild</span>(<span class="tok-str">&quot;build-logic&quot;</span>)</span>
+<span class="line">}</span>
+<span class="line"></span>
+<span class="line">dependencyResolutionManagement {</span>
+<span class="line">    repositories {</span>
+<span class="line">        <span class="tok-fn">google</span>()</span>
+<span class="line">        <span class="tok-fn">mavenCentral</span>()</span>
+<span class="line">    }</span>
+<span class="line">}</span></code></pre>
+            </div>
+
+<p data-block="25">这里有两个 <code>repositories</code>，作用不同。<code>pluginManagement</code> 管的是“插件从哪里下载”，<code>dependencyResolutionManagement</code> 管的是“项目依赖从哪里下载”。AGP 的实现包在 Google Maven，所以 <code>pluginManagement</code> 里必须有 <code>google()</code>；应用依赖里的 AndroidX 也在 Google Maven，所以下面那个块也要有。只配一个，另一半就会以“找不到”的形式报出来，但报错的位置不一样。</p>
+
+<p data-block="26"><code>gradlePluginPortal()</code> 管的是插件市场的 marker，不是 Google Maven；AGP 的实现包不在 Portal 上。把 <code>gradlePluginPortal()</code> 放在第一位不会让 AGP 更快找到，只会让 Gradle 多查一个仓库。</p>
+
+<h3 data-block="27" id="gradle-gradle-api"><code>gradle</code> 和 <code>gradle-api</code></h3>
+
+<p data-block="28">AGP 发两个主要 artifact：</p>
+
+<ul data-block="29"><li><code>com.android.tools.build:gradle</code>：完整实现，包含内部类、任务、编译器和工具集成；</li><li><code>com.android.tools.build:gradle-api</code>：公开 API，包含 <code>AndroidComponentsExtension</code>、<code>Variant</code>、<code>SingleArtifact</code> 和公开 DSL 接口。</li></ul>
+
+<p data-block="30">写插件时编译期依赖 <code>gradle-api</code>，不要依赖 <code>gradle</code>。原因很实际：<code>gradle</code> 的依赖树大得多，而且内部类会随版本变。官方文档给的建议是，发布给别人的插件用 <code>compileOnly</code>，项目内部的 <code>build-logic</code> 用 <code>implementation</code>：</p>
+
+<div data-block="31" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">KOTLIN</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">dependencies {</span>
+<span class="line">    <span class="tok-com">// 独立发布的插件：运行时由使用方提供 AGP</span></span>
+<span class="line">    <span class="tok-fn">compileOnly</span>(<span class="tok-str">&quot;com.android.tools.build:gradle-api:9.5.3&quot;</span>)</span>
+<span class="line"></span>
+<span class="line">    <span class="tok-com">// buildSrc / build-logic：构建内运行，需要 AGP 在 classpath 上</span></span>
+<span class="line">    <span class="tok-fn">implementation</span>(<span class="tok-str">&quot;com.android.tools.build:gradle-api:9.5.3&quot;</span>)</span>
+<span class="line">}</span></code></pre>
+            </div>
+
+<p data-block="32"><code>compileOnly</code> 还有一个副作用：它不会进测试 classpath。给插件写功能测试时，要再声明一次 <code>testImplementation</code>。</p>
+
+<p data-block="33"><code>gradle-api</code> 也不是“小一号的 gradle”。它只包含公开接口，不含实现。编译时你的插件看到的是接口；运行时，主工程里 apply 的 AGP 提供实现。这种“编译期接口、运行期实现”的分离，是插件能跨 AGP 小版本工作的基础。</p>
+
+<h3 data-block="34" id="section-4">三个相位</h3>
+
+<p data-block="35">Gradle 的一次构建分三个阶段，AGP 在每个阶段做不同的事：</p>
+
+<p data-block="36"><strong>Initialization。</strong> 读 <code>settings.gradle.kts</code>，决定哪些工程参与构建，解析 <code>pluginManagement</code> 和 <code>dependencyResolutionManagement</code>。<code>includeBuild(&quot;build-logic&quot;)</code> 也是在这里生效：插件工程先被编出来，才能应用到主工程。AGP 的 settings 插件（<code>com.android.settings</code>）在这一阶段处理 SDK 路径、版本策略和仓库约束。</p>
+
+<p data-block="37"><strong>Configuration。</strong> 评估每个工程的构建脚本，创建 DSL 对象，AGP 据此创建变体、注册任务。<code>android { }</code> 块里的内容在这一阶段被读成对象；<code>androidComponents { onVariants { } }</code> 也是在这一阶段被调用。注意，任务只是被登记，还没有执行。一个常见的误会是“配置阶段会读源码”，不会；它只读构建脚本和 DSL，源码是执行阶段的事。</p>
+
+<p data-block="38"><strong>Execution。</strong> 只执行被请求的任务及其依赖。任务的 <code>@TaskAction</code> 这时才第一次碰文件、调工具。Gradle 会在执行前比较输入输出，决定任务是 <code>UP-TO-DATE</code>、<code>FROM-CACHE</code> 还是真的跑。</p>
+
+<p data-block="39">把这三个阶段分开，很多“构建慢”就有了第一层解释：配置阶段每次构建都跑，而且跑在所有任务之前；执行阶段只跑必要的任务。优化前者要靠减少脚本计算、使用 configuration cache；优化后者要靠任务输入输出和 build cache。两件事混在一起谈，通常会把构建脚本改得更复杂。</p>
+
+<h3 data-block="40" id="agp">AGP 的四个扩展面</h3>
+
+<p data-block="41">从插件的角度看，AGP 提供四层扩展能力，复杂度从低到高：</p>
+
+<div data-block="42" class="table-wrap"><table><thead><tr><th>扩展面</th><th>入口</th><th>适合做什么</th><th>稳定性</th></tr></thead><tbody><tr><td>DSL</td><td><code>android { }</code></td><td>声明式配置：变体、签名、打包</td><td>稳定，但会随大版本改默认值</td></tr><tr><td>Variant API</td><td><code>androidComponents { onVariants { } }</code></td><td>按变体改属性、挂生成源、接产物</td><td>7.0 起稳定</td></tr><tr><td>Artifacts API</td><td><code>variant.artifacts</code></td><td>读/替换/追加/转换中间产物</td><td>7.0 起逐步稳定</td></tr><tr><td>Instrumentation API</td><td><code>variant.instrumentation</code></td><td>用 ASM 改字节码</td><td>7.2 起替代 Transform</td></tr></tbody></table></div>
+
+<p data-block="43">越往下，能力越强，和构建性能的耦合也越深。大多数项目只需要前两层；需要写字节码插桩的，才用第四层。</p>
+
+<h2 data-block="44" id="2-assembledebug">
+              2. 一次 <code>assembleDebug</code> 展开成什么
+              <a class="anchor" href="#2-assembledebug">链接到此标题</a>
+            </h2>
+
+<p data-block="45">在示例工程里执行：</p>
+
+<div data-block="46" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">BASH</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">./gradlew <span class="tok-prop">:app</span><span class="tok-prop">:assembleFreeDebug</span> --dry-run</span></code></pre>
+            </div>
+
+<p data-block="47"><code>--dry-run</code> 只算任务图，不执行。输出里一共有 46 个 <code>:app:</code> 任务，去掉 <code>preBuild</code> 这类锚点，真正有动作的 44 个。下面是从输出里摘的主干，顺序是 Gradle 给的，不是执行顺序：</p>
+
+<div data-block="48" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">TEXT</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">:app:preBuild</span>
+<span class="line">:app:generateFreeDebugBuildConfig</span>
+<span class="line">:app:generateFreeDebugResValues</span>
+<span class="line">:app:generateFreeDebugVariantStamp</span>
+<span class="line">:app:generateFreeDebugResources</span>
+<span class="line">:app:packageFreeDebugResources</span>
+<span class="line">:app:parseFreeDebugLocalResources</span>
+<span class="line">:app:generateFreeDebugRFile</span>
+<span class="line">:app:mergeFreeDebugResources</span>
+<span class="line">:app:processFreeDebugResources</span>
+<span class="line">:app:processFreeDebugMainManifest</span>
+<span class="line">:app:stampFreeDebugManifest</span>
+<span class="line">:app:processFreeDebugManifestForPackage</span>
+<span class="line">:app:compileFreeDebugKotlin</span>
+<span class="line">:app:compileFreeDebugJavaWithJavac</span>
+<span class="line">:app:dexBuilderFreeDebug</span>
+<span class="line">:app:mergeProjectDexFreeDebug</span>
+<span class="line">:app:mergeExtDexFreeDebug</span>
+<span class="line">:app:mergeLibDexFreeDebug</span>
+<span class="line">:app:mergeDexFreeDebug</span>
+<span class="line">:app:mergeFreeDebugAssets</span>
+<span class="line">:app:compressFreeDebugAssets</span>
+<span class="line">:app:packageFreeDebug</span>
+<span class="line">:app:assembleFreeDebug</span></code></pre>
+            </div>
+
+<p data-block="49"><code>--dry-run</code> 只回答“会跑哪些任务”，不回答“按什么顺序跑、哪些并行、哪些会被跳过”。它也不执行任务，所以看不到 <code>FROM-CACHE</code> 和 <code>UP-TO-DATE</code>。把它当成任务图的地图，不要当成构建报告。</p>
+
+<figure data-block="50" class="prose-figure"><img src="/images/android-gradle-plugin/02-task-graph.webp" alt="assembleFreeDebug 展开之后" loading="lazy" /></figure>
+
+<blockquote data-block="51"><p>五个列分别是生成、合并、编译、Dex、打包。绿色是本项目插件加进去的两个任务；灰色是没有动作的生命周期任务。</p></blockquote>
+
+<h3 data-block="52" id="section-7">任务分成五组</h3>
+
+<p data-block="53">把这 46 个任务按职责放一下，会看到很整齐的结构：</p>
+
+<div data-block="54" class="table-wrap"><table><thead><tr><th>组</th><th>代表任务</th><th>干什么</th></tr></thead><tbody><tr><td>生成</td><td><code>generateFreeDebugBuildConfig</code>、<code>generateFreeDebugResValues</code>、<code>generateFreeDebugRFile</code></td><td>生成 Java 源码或 R 类，供后续编译</td></tr><tr><td>合并与链接</td><td><code>mergeFreeDebugResources</code>、<code>processFreeDebugResources</code>、<code>processFreeDebugMainManifest</code></td><td>把多份资源、清单合起来，跑 AAPT2</td></tr><tr><td>编译</td><td><code>compileFreeDebugKotlin</code>、<code>compileFreeDebugJavaWithJavac</code></td><td>把源码编成 class</td></tr><tr><td>Dex</td><td><code>dexBuilderFreeDebug</code>、<code>merge*DexFreeDebug</code></td><td>把 class 转成 dex 并按规则合并</td></tr><tr><td>打包</td><td><code>packageFreeDebug</code>、<code>assembleFreeDebug</code></td><td>打包、签名、产出 APK</td></tr></tbody></table></div>
+
+<p data-block="55">实际的任务比上表多。被省略的还有：</p>
+
+<ul data-block="56"><li>资产：<code>generateFreeDebugAssets</code>、<code>mergeFreeDebugAssets</code>、<code>compressFreeDebugAssets</code>；</li><li>native：<code>mergeFreeDebugJniLibFolders</code>、<code>mergeFreeDebugNativeLibs</code>、<code>stripFreeDebugDebugSymbols</code>；</li><li>检查：<code>checkFreeDebugAarMetadata</code>、<code>checkFreeDebugDuplicateClasses</code>、<code>checkFreeDebugClasspath</code>；</li><li>签名与元数据：<code>validateSigningFreeDebug</code>、<code>writeFreeDebugAppMetadata</code>、<code>writeFreeDebugSigningConfigVersions</code>；</li><li>导航与资源索引：<code>processFreeDebugNavigationResources</code>、<code>compileFreeDebugNavigationResources</code>、<code>mapFreeDebugSourceSetPaths</code>。</li></ul>
+
+<p data-block="57">这些任务在最小工程里大多 <code>NO-SOURCE</code> 或 <code>UP-TO-DATE</code>，看起来像噪音；但在真实项目里，它们决定了 assets 会不会被压缩、native 库会不会被 strip、重复类会不会在打包前被拦住。</p>
+
+<h3 data-block="58" id="section-8">生命周期任务与工作任务的差别</h3>
+
+<p data-block="59"><code>assembleFreeDebug</code> 本身没有动作，它只是一个生命周期任务，依赖 <code>packageFreeDebug</code>。同理，<code>preBuild</code> 也没有动作，它的存在是为了给别的任务一个统一的锚点。判断一个任务有没有活干，看它有没有 <code>@TaskAction</code>，不要看名字。</p>
+
+<p data-block="60">生命周期任务的价值在于“稳定的入口”。AGP 每升级一个版本，内部任务名可能变，但 <code>assembleDebug</code>、<code>bundleRelease</code>、<code>installDebug</code> 这些入口基本不变。CI 里应该只依赖这些入口，不要依赖 <code>packageDebug</code> 这种中间任务。</p>
+
+<h3 data-block="61" id="section-9">任务名是可预测的</h3>
+
+<p data-block="62">AGP 的任务名遵循 <code>前缀 + 变体名 + 后缀</code> 的规则。示例工程里的变体叫 <code>freeDebug</code>，于是：</p>
+
+<ul data-block="63"><li><code>merge</code> + <code>FreeDebug</code> + <code>Resources</code> → <code>mergeFreeDebugResources</code></li><li><code>compile</code> + <code>FreeDebug</code> + <code>Kotlin</code> → <code>compileFreeDebugKotlin</code></li><li><code>package</code> + <code>FreeDebug</code> → <code>packageFreeDebug</code></li></ul>
+
+<p data-block="64">写插件时不要自己拼字符串，用 <code>variant.computeTaskName(&quot;generate&quot;, &quot;VariantStamp&quot;)</code>。它会按同样的规则生成名字，变体名大小写、前缀位置都不会错。</p>
+
+<p data-block="65">这个规则还有一个副作用：任务名会暴露变体信息。看到 <code>mergePaidReleaseResources</code>，就知道它属于哪个变体、哪个阶段；排查构建日志时，这比任务类名有用。</p>
+
+<h3 data-block="66" id="section-10">三种“没跑”</h3>
+
+<p data-block="67">构建日志里经常出现三种状态：</p>
+
+<ul data-block="68"><li><code>UP-TO-DATE</code>：输入和输出都没变，Gradle 直接跳过；</li><li><code>FROM-CACHE</code>：本机没跑过，但 build cache 里有相同输入的结果，直接取回来；</li><li><code>NO-SOURCE</code>：任务声明了输入目录，但目录里没有匹配的文件，任务不执行。</li></ul>
+
+<p data-block="69">示例工程的一次 clean build 里，44 个 actionable task 中有 25 个是 <code>FROM-CACHE</code>。这就是为什么“全量构建”有时也很快：缓存命中不等于没构建，它只是没重复计算。</p>
+
+<p data-block="70">Build cache 的键由任务实现和输入决定。Gradle 会把输入路径归一化（<code>@PathSensitive(PathSensitivity.RELATIVE)</code>），这样换一个绝对路径、只要相对结构相同，缓存仍然能命中。自定义任务要正确声明输入，原因就在这里：声明错了，缓存要么永远不命中，要么命中错误的结果。</p>
+
+<h3 data-block="71" id="section-11">任务图是数据流</h3>
+
+<p data-block="72">把任务当成步骤列表，会漏掉最重要的一层：每个任务的输出是下一个任务的输入。<code>processFreeDebugResources</code> 产出 <code>R.jar</code> 和 <code>.ap_</code>；<code>compileFreeDebugJavaWithJavac</code> 把 <code>R.jar</code> 放进 classpath；<code>dexBuilderFreeDebug</code> 读编译出的 class；<code>packageFreeDebug</code> 读 dex、<code>.ap_</code>、合并后的清单、assets 和 native 库。</p>
+
+<p data-block="73">Gradle 的任务依赖有两类。一类是显式的 <code>dependsOn</code>；另一类是从 <code>Provider</code> 推导出来的：任务 B 的输入被设置为任务 A 的输出，Gradle 就自动建立 A → B 的边。AGP 大量使用后者。任务注册代码看起来像“接线”，而不是“写流程”，原因就在这里。</p>
+
+<p data-block="74">这也解释了为什么“手动删掉 <code>build/intermediates</code> 里的某个目录”经常导致奇怪的问题：你删掉的不只是一个文件，而是下游任务的输入。Gradle 会用输入哈希判断任务是否有效，删掉输入只会让它重跑，但如果删的是输出，而任务又被判定为 <code>UP-TO-DATE</code>，下游就可能读到不完整的结果。遇到这种情况，<code>clean</code> 比手工删目录可靠。</p>
+
+<h2 data-block="75" id="3-android">
+              3. 变体：Android 构建的核心抽象
+              <a class="anchor" href="#3-android">链接到此标题</a>
+            </h2>
+
+<p data-block="76">很多构建脚本的复杂度，来自一个误解：以为自己在配置 variant。实际上你配置的是 buildType 和 product flavor，variant 是它们乘出来的结果。</p>
+
+<p data-block="77">示例工程里：</p>
+
+<div data-block="78" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">KOTLIN</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">android {</span>
+<span class="line">    flavorDimensions += <span class="tok-str">&quot;tier&quot;</span></span>
+<span class="line">    productFlavors {</span>
+<span class="line">        <span class="tok-fn">create</span>(<span class="tok-str">&quot;free&quot;</span>) { dimension = <span class="tok-str">&quot;tier&quot;</span> }</span>
+<span class="line">        <span class="tok-fn">create</span>(<span class="tok-str">&quot;paid&quot;</span>) {</span>
+<span class="line">            dimension = <span class="tok-str">&quot;tier&quot;</span></span>
+<span class="line">            applicationIdSuffix = <span class="tok-str">&quot;.paid&quot;</span></span>
+<span class="line">        }</span>
+<span class="line">    }</span>
+<span class="line">    buildTypes {</span>
+<span class="line">        release { isMinifyEnabled = <span class="tok-kw">true</span> }</span>
+<span class="line">    }</span>
+<span class="line">}</span></code></pre>
+            </div>
+
+<p data-block="79">两个 flavor、两个 buildType，得到四个变体：</p>
+
+<div data-block="80" class="table-wrap"><table><thead><tr><th>变体</th><th>applicationId</th><th>关键差异</th></tr></thead><tbody><tr><td><code>freeDebug</code></td><td><code>com.example.app</code></td><td>debuggable，未压缩</td></tr><tr><td><code>freeRelease</code></td><td><code>com.example.app</code></td><td>R8 + 资源收缩</td></tr><tr><td><code>paidDebug</code></td><td><code>com.example.app.paid</code></td><td>debuggable，未压缩</td></tr><tr><td><code>paidRelease</code></td><td><code>com.example.app.paid</code></td><td>R8 + 资源收缩</td></tr></tbody></table></div>
+
+<p data-block="81"><code>applicationIdSuffix = &quot;.paid&quot;</code> 让 paid 和 free 可以同时装在一台设备上。这是变体最直观的用途：同一份代码，产出多个可并存的安装包。</p>
+
+<figure data-block="82" class="prose-figure"><img src="/images/android-gradle-plugin/03-variants.webp" alt="变体不是开关，是笛卡尔积" loading="lazy" /></figure>
+
+<blockquote data-block="83"><p>左边是 flavor × buildType 的 2×2；右边是 source set 的叠加顺序；底部是变体名进入 Gradle 配置名之后的样子。</p></blockquote>
+
+<h3 data-block="84" id="section-13">变体名的拼接顺序</h3>
+
+<p data-block="85">有多个维度时，变体名按 <code>flavorDimensions</code> 的声明顺序拼接，再拼 buildType。例如：</p>
+
+<div data-block="86" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">KOTLIN</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">flavorDimensions += <span class="tok-fn">listOf</span>(<span class="tok-str">&quot;tier&quot;</span>, <span class="tok-str">&quot;channel&quot;</span>)</span>
+<span class="line">productFlavors {</span>
+<span class="line">    <span class="tok-fn">create</span>(<span class="tok-str">&quot;free&quot;</span>) { dimension = <span class="tok-str">&quot;tier&quot;</span> }</span>
+<span class="line">    <span class="tok-fn">create</span>(<span class="tok-str">&quot;paid&quot;</span>) { dimension = <span class="tok-str">&quot;tier&quot;</span> }</span>
+<span class="line">    <span class="tok-fn">create</span>(<span class="tok-str">&quot;google&quot;</span>) { dimension = <span class="tok-str">&quot;channel&quot;</span> }</span>
+<span class="line">    <span class="tok-fn">create</span>(<span class="tok-str">&quot;internal&quot;</span>) { dimension = <span class="tok-str">&quot;channel&quot;</span> }</span>
+<span class="line">}</span></code></pre>
+            </div>
+
+<p data-block="87">会得到 <code>freeGoogleDebug</code>、<code>paidInternalRelease</code> 这样的名字。维度顺序不是装饰：它决定 source set 的优先级，也决定依赖匹配时的默认选择。把 <code>tier</code> 放在 <code>channel</code> 前面，意味着在匹配依赖时 <code>tier</code> 更“重要”；改名或换序会让一批 <code>src/&lt;variant&gt;/</code> 目录失效。</p>
+
+<h3 data-block="88" id="source-set">source set 是叠加，不是覆盖</h3>
+
+<p data-block="89"><code>freeDebug</code> 的源码来自四个目录：</p>
+
+<div data-block="90" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">TEXT</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">src/freeDebug/   ← 优先级最高</span>
+<span class="line">src/debug/</span>
+<span class="line">src/free/</span>
+<span class="line">src/main/        ← 优先级最低，所有变体共享</span></code></pre>
+            </div>
+
+<p data-block="91">同名文件，上层覆盖下层；不同名文件，全部参与构建。资源也是同样的规则，只是资源的合并还多一层 AAPT2 的 overlay 逻辑。清单的优先级顺序与官方文档一致：variant &gt; buildType &gt; flavor（按 <code>flavorDimensions</code> 的顺序）&gt; main &gt; 依赖库。</p>
+
+<p data-block="92">同一个机制也适用于测试：<code>src/test/</code> 是单元测试，<code>src/androidTest/</code> 是设备测试；加上变体前缀之后，<code>src/testFreeDebug/</code>、<code>src/androidTestPaidRelease/</code> 会叠加到对应变体上。测试变体本身也是 variant，所以它们的任务名同样带变体前缀，比如 <code>testFreeDebugUnitTest</code>、<code>connectedFreeDebugAndroidTest</code>。</p>
+
+<h3 data-block="93" id="section-15">变体感知的依赖</h3>
+
+<p data-block="94">变体名不只出现在任务名里，也出现在 Gradle 的配置名里。示例工程的 release 依赖树可以直接按变体查：</p>
+
+<div data-block="95" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">BASH</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">./gradlew <span class="tok-prop">:app</span><span class="tok-prop">:dependencies</span> --configuration paidReleaseRuntimeClasspath</span></code></pre>
+            </div>
+
+<p data-block="96">输出里能看到 <code>androidx.core:core:1.13.1</code> 及其传递依赖，也能看到版本冲突被解析成 <code>kotlin-stdlib:2.2.10</code>。这就是变体感知依赖的含义：每个变体有独立的 <code>compileClasspath</code> 和 <code>runtimeClasspath</code>，本地 library 的变体也会按 flavor 匹配。</p>
+
+<p data-block="97">匹配规则可以调。library 没有对应 flavor 时，用 <code>matchingFallbacks</code> 指定退回顺序：</p>
+
+<div data-block="98" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">KOTLIN</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">android {</span>
+<span class="line">    productFlavors {</span>
+<span class="line">        <span class="tok-fn">create</span>(<span class="tok-str">&quot;paid&quot;</span>) {</span>
+<span class="line">            dimension = <span class="tok-str">&quot;tier&quot;</span></span>
+<span class="line">            matchingFallbacks += <span class="tok-str">&quot;free&quot;</span></span>
+<span class="line">        }</span>
+<span class="line">    }</span>
+<span class="line">}</span></code></pre>
+            </div>
+
+<p data-block="99">也可以在 app 的 <code>defaultConfig</code> 里用 <code>missingDimensionStrategy</code>，声明“依赖的 library 没有这个维度时用哪个值”：</p>
+
+<div data-block="100" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">KOTLIN</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">android {</span>
+<span class="line">    defaultConfig {</span>
+<span class="line">        <span class="tok-fn">missingDimensionStrategy</span>(<span class="tok-str">&quot;tier&quot;</span>, <span class="tok-str">&quot;free&quot;</span>)</span>
+<span class="line">    }</span>
+<span class="line">}</span></code></pre>
+            </div>
+
+<p data-block="101">这两个机制解决的是同一个问题：app 的变体和 library 的变体不一定一一对应，必须有人告诉 AGP 怎么退。</p>
+
+<h3 data-block="102" id="section-16">变体作用域的值</h3>
+
+<p data-block="103"><code>BuildConfig</code> 字段、<code>resValue</code>、<code>manifestPlaceholders</code>、<code>signingConfig</code> 都可以按变体设置。示例工程里，插件给每个变体写了：</p>
+
+<div data-block="104" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">JAVA</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line"><span class="tok-kw">public</span> <span class="tok-kw">final</span> <span class="tok-kw">class</span> BuildConfig {</span>
+<span class="line">  <span class="tok-kw">public</span> <span class="tok-kw">static</span> <span class="tok-kw">final</span> boolean DEBUG = Boolean<span class="tok-prop">.parseBoolean</span>(<span class="tok-str">&quot;true&quot;</span>);</span>
+<span class="line">  <span class="tok-kw">public</span> <span class="tok-kw">static</span> <span class="tok-kw">final</span> String APPLICATION_ID = <span class="tok-str">&quot;com.example.app&quot;</span>;</span>
+<span class="line">  <span class="tok-kw">public</span> <span class="tok-kw">static</span> <span class="tok-kw">final</span> String BUILD_TYPE = <span class="tok-str">&quot;debug&quot;</span>;</span>
+<span class="line">  <span class="tok-kw">public</span> <span class="tok-kw">static</span> <span class="tok-kw">final</span> String FLAVOR = <span class="tok-str">&quot;free&quot;</span>;</span>
+<span class="line">  <span class="tok-kw">public</span> <span class="tok-kw">static</span> <span class="tok-kw">final</span> int VERSION_CODE = <span class="tok-num">1</span>;</span>
+<span class="line">  <span class="tok-kw">public</span> <span class="tok-kw">static</span> <span class="tok-kw">final</span> String VERSION_NAME = <span class="tok-str">&quot;1.0&quot;</span>;</span>
+<span class="line">  <span class="tok-com">// written by the Variant API</span></span>
+<span class="line">  <span class="tok-kw">public</span> <span class="tok-kw">static</span> <span class="tok-kw">final</span> String VARIANT_NAME = <span class="tok-str">&quot;freeDebug&quot;</span>;</span>
+<span class="line">}</span></code></pre>
+            </div>
+
+<p data-block="105">同一份模板，四个变体会生成四份内容不同的 <code>BuildConfig.java</code>。这些值在配置阶段被写进 Variant 对象，在执行阶段由 <code>generateFreeDebugBuildConfig</code> 落成文件。</p>
+
+<p data-block="106"><code>manifestPlaceholders</code> 也是同样的机制。它把值注入清单里的 <code>${placeholder}</code>，常用于第三方 SDK 的 appKey、推送渠道号。注意字符串要转义，清单里的值不会自动加引号。</p>
+
+<h3 data-block="107" id="section-17">变体的代价</h3>
+
+<p data-block="108">每多一个 flavor，变体数按 buildType 的数量翻倍；每个变体都会注册一整套任务。示例工程只有四个变体，<code>assembleFreeDebug</code> 就排了 46 个任务；如果再加两个维度、三个 flavor，任务数会很快变成几百。CI 上“只跑需要的变体”属于必要的约束，谈不上优化技巧。</p>
+
+<p data-block="109">AGP 9 里，关闭不需要的变体用 <code>beforeVariants</code>：</p>
+
+<div data-block="110" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">KOTLIN</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">androidComponents {</span>
+<span class="line">    <span class="tok-fn">beforeVariants</span>(<span class="tok-fn">selector</span>()<span class="tok-prop">.withBuildType</span>(<span class="tok-str">&quot;debug&quot;</span>)) { builder -&gt;</span>
+<span class="line">        builder<span class="tok-prop">.enable</span> = <span class="tok-kw">false</span></span>
+<span class="line">    }</span>
+<span class="line">}</span></code></pre>
+            </div>
+
+<p data-block="111">旧的 <code>variantFilter</code> 在 AGP 9 已经不可用。<code>beforeVariants</code> 比它更早：在变体创建之前就能决定要不要这个变体，从而省掉后面所有任务的注册。</p>
+
+<h2 data-block="112" id="4">
+              4. 六段管线
+              <a class="anchor" href="#4">链接到此标题</a>
+            </h2>
+
+<p data-block="113">下面按 <code>freeDebug</code> 走一遍。每段给出任务名、工具、产物和常见的失败方式。这些任务名来自 AGP 9.5.3 的实际注册结果，不同小版本可能微调；对不上时，以 <code>--dry-run</code> 为准。</p>
+
+<figure data-block="114" class="prose-figure"><img src="/images/android-gradle-plugin/04-pipeline.webp" alt="一个 APK 经过的六段管线" loading="lazy" /></figure>
+
+<blockquote data-block="115"><p>六段管线与它们的产物、体积、失败方式。数字来自示例工程的 <code>freeDebug</code>。</p></blockquote>
+
+<h3 data-block="116" id="4-1-androidmanifest-xml">4.1 清单：把十几份 AndroidManifest.xml 合成一份</h3>
+
+<p data-block="117">一个 APK 里只能有一份 <code>AndroidManifest.xml</code>。构建时参与合并的至少有：</p>
+
+<ul data-block="118"><li><code>src/main/AndroidManifest.xml</code>；</li><li>当前 flavor 的清单（<code>src/free/</code>）；</li><li>当前 buildType 的清单（<code>src/debug/</code>）；</li><li>当前变体的清单（<code>src/freeDebug/</code>）；</li><li>每个 AAR 依赖自带的清单。</li></ul>
+
+<p data-block="119">合并顺序是从低优先级到高优先级：库的清单先并进 main，main 再并进 flavor，依此类推。示例工程的合并结果里，能看到 <code>androidx.core:core:1.13.1</code> 贡献的 <code>appComponentFactory</code>，以及它传递引入的 <code>androidx.startup</code> / <code>androidx.profileinstaller</code> 的 provider 和 receiver：</p>
+
+<div data-block="120" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">XML</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">&lt;application</span>
+<span class="line">    android:allowBackup=&quot;true&quot;</span>
+<span class="line">    android:appComponentFactory=&quot;androidx.core.app.CoreComponentFactory&quot;</span>
+<span class="line">    android:debuggable=&quot;true&quot;</span>
+<span class="line">    android:extractNativeLibs=&quot;false&quot;</span>
+<span class="line">    android:label=&quot;AGP Lab&quot;</span>
+<span class="line">    android:theme=&quot;@android:style/Theme.Material.Light&quot; &gt;</span>
+<span class="line">    &lt;provider</span>
+<span class="line">        android:name=&quot;androidx.startup.InitializationProvider&quot;</span>
+<span class="line">        android:authorities=&quot;com.example.app.androidx-startup&quot; /&gt;</span>
+<span class="line">    &lt;receiver</span>
+<span class="line">        android:name=&quot;androidx.profileinstaller.ProfileInstallReceiver&quot; /&gt;</span>
+<span class="line">    &lt;meta-data android:name=&quot;lab.variant&quot; android:value=&quot;freeDebug&quot; /&gt;</span>
+<span class="line">&lt;/application&gt;</span></code></pre>
+            </div>
+
+<p data-block="121">最后那条 <code>meta-data</code> 是本文的插件写进去的，不是库带来的。它证明了 Artifact API 的 transform 确实作用在“合并后的清单”上，而不是原文件。</p>
+
+<figure data-block="122" class="prose-figure"><img src="/images/android-gradle-plugin/05-manifest.webp" alt="清单合并：最后只剩一个 AndroidManifest.xml" loading="lazy" /></figure>
+
+<blockquote data-block="123"><p>左边是五层清单的优先级；右边是合并结果和 blame 报告。<code>INJECTED</code> 表示这一行由 AGP 注入，不在任何源文件里。</p></blockquote>
+
+<p data-block="124">AGP 还会往合并结果里注入 <code>uses-sdk</code>，把 <code>package</code> 对齐到 <code>namespace</code>。所以你在源清单里写的 <code>package</code> 不再是权威来源；从 AGP 8.0 起，<code>namespace</code> 必须写在 <code>android { }</code> 里。<code>uses-sdk</code> 的 <code>minSdkVersion</code> / <code>targetSdkVersion</code> 来自 DSL，清单里写同名值会被覆盖。这也是为什么官方建议不要在清单里写 <code>&lt;uses-sdk&gt;</code>。</p>
+
+<p data-block="125">合并冲突时，错误信息会指出是哪个属性、哪两份文件。解决方式写在优先级更高的清单里：</p>
+
+<div data-block="126" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">XML</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">&lt;application</span>
+<span class="line">    android:theme=&quot;@style/AppTheme&quot;</span>
+<span class="line">    tools:replace=&quot;android:theme&quot;</span>
+<span class="line">    xmlns:tools=&quot;http://schemas.android.com/tools&quot; /&gt;</span></code></pre>
+            </div>
+
+<p data-block="127"><code>tools:node</code> 有三个常用值：</p>
+
+<ul data-block="128"><li><code>merge</code>：默认，逐属性合并；</li><li><code>replace</code>：整条节点替换低优先级的同名节点；</li><li><code>remove</code>：删掉低优先级带来的节点。</li></ul>
+
+<p data-block="129"><code>tools:selector</code> 用来指定只对某个来源生效，参数是库的包名或 <code>applicationId</code>。<code>tools:overrideLibrary</code> 是另一个常被用到的标记，用于在低版本设备上引入一个 <code>minSdk</code> 更高的库；它不会改变运行时的行为，只是让合并器放行。</p>
+
+<p data-block="130">合并报告在 <code>build/outputs/logs/manifest-merger-*-report.txt</code>，示例工程里这份报告 22.4 KB；<code>build/intermediates/manifest_merge_blame_file/...</code> 里还有逐行的来源标注。看到一条莫名其妙的 <code>&lt;uses-permission&gt;</code>，先去 blame 报告里搜它，通常能直接定位到哪个库加的。</p>
+
+<h3 data-block="131" id="4-2-aapt2">4.2 资源：AAPT2 的两趟</h3>
+
+<p data-block="132">资源处理分两趟，这是理解 AGP 资源任务的关键。</p>
+
+<p data-block="133"><strong>第一趟：compile。</strong> <code>mergeFreeDebugResources</code> 把各 source set、各 AAR 的资源合到一起，然后对每个资源文件跑 <code>aapt2 compile</code>，产出 <code>.flat</code> 文件。示例工程里有 87 个 <code>.flat</code>，放在：</p>
+
+<div data-block="134" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">TEXT</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">build/intermediates/merged_res/freeDebug/mergeFreeDebugResources/</span></code></pre>
+            </div>
+
+<p data-block="135"><code>.flat</code> 是 AAPT2 的中间格式，包含资源名、类型、配置和编译后的值。它的好处是单文件粒度：改一个布局，只重编那一个 <code>.flat</code>，不用重编整包资源。AAPT2 的编译命令大致是：</p>
+
+<div data-block="136" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">BASH</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">aapt2 compile -o build/intermediates/merged_res/... \</span>
+<span class="line">  --dir src/main/res</span></code></pre>
+            </div>
+
+<p data-block="137">实际命令由 AGP 拼装，参数更多，包括 <code>--legacy</code>、<code>--no-crunch</code>、<code>--pseudo-localize</code> 等。想看真实命令行，跑 <code>--info</code>，在日志里搜 <code>aapt2</code>。</p>
+
+<p data-block="138"><strong>第二趟：link。</strong> <code>processFreeDebugResources</code> 把 <code>.flat</code>、合并后的清单、<code>android.jar</code> 一起交给 <code>aapt2 link</code>，产出三样东西：</p>
+
+<div data-block="139" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">TEXT</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">build/intermediates/linked_resources_binary_format/freeDebug/</span>
+<span class="line">    processFreeDebugResources/linked-resources-binary-format-freeDebug.ap_</span>
+<span class="line">build/intermediates/compile_and_runtime_r_class_jar/freeDebug/</span>
+<span class="line">    processFreeDebugResources/R.jar</span>
+<span class="line">build/intermediates/runtime_symbol_list/freeDebug/</span>
+<span class="line">    processFreeDebugResources/R.txt</span></code></pre>
+            </div>
+
+<p data-block="140"><code>.ap_</code> 是资源包（<code>resources.arsc</code> + 编译后的 <code>res/</code>），后面会被 <code>packageFreeDebug</code> 塞进 APK；<code>R.jar</code> 是运行期 R 类；<code>R.txt</code> 是符号表，示例工程里有 210 行。</p>
+
+<figure data-block="141" class="prose-figure"><img src="/images/android-gradle-plugin/06-aapt2.webp" alt="资源两趟：先 compile，再 link" loading="lazy" /></figure>
+
+<blockquote data-block="142"><p>上半部分是 compile → .flat → link；下半部分是给编译期用的本地 R。两个 R 不是重复劳动，它们服务的阶段不同。</p></blockquote>
+
+<p data-block="143"><code>aapt2 link</code> 还有一个 <code>--proto-format</code> 模式，用于 App Bundle（AAB）。它产出的是 proto 格式的资源，而不是二进制的 <code>resources.arsc</code>；Google Play 在分发时再把它转成每个设备需要的二进制格式。AAB 能按 density、ABI、语言拆分，而 APK 不能，原因也在这里。</p>
+
+<h3 data-block="144" id="r">给编译期用的那个 R</h3>
+
+<p data-block="145"><code>R.java</code> 的生成有一个鸡生蛋问题：编译 Java/Kotlin 代码时需要 <code>R</code>，但 <code>R</code> 的完整内容要等所有依赖的资源 link 完才知道。AGP 的解法是分两个 R：</p>
+
+<ul data-block="146"><li><code>generateFreeDebugRFile</code> 只根据本模块资源生成一个轻量 <code>R.jar</code>（示例工程 0.7 KB），让编译先跑起来；</li><li><code>processFreeDebugResources</code> 在链接完成后生成完整的 <code>R.jar</code>（18.4 KB），包含依赖资源。</li></ul>
+
+<p data-block="147">AGP 9 里 app 的 R 字段默认不是 <code>final</code>（<code>android.enableAppCompileTimeRClass</code>），所以编译器不需要把 R 的值内联进字节码。这带来两个结果：增量编译更快，因为 R 变化不再导致大面积重编；以及 <code>switch</code> 语句里不能再用 R 常量，需要改成 <code>if</code> 链。</p>
+
+<p data-block="148"><code>non-transitive R</code> 从 AGP 8.0 起默认开启：每个 library 只生成自己的 R，app 引用依赖资源时要用依赖的 R 类（比如 <code>androidx.core.R</code>）。R 类变小了，增量编译也更快；代价是迁移时一批 <code>R.string.xxx</code> 会报错，需要补 import。</p>
+
+<p data-block="149">资源还有一个容易忽略的来源：<code>resValues</code>。示例工程的插件写了：</p>
+
+<div data-block="150" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">KOTLIN</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">variant<span class="tok-prop">.resValues</span><span class="tok-prop">.put</span>(</span>
+<span class="line">    variant<span class="tok-prop">.makeResValueKey</span>(<span class="tok-str">&quot;string&quot;</span>, <span class="tok-str">&quot;variant_name&quot;</span>),</span>
+<span class="line">    <span class="tok-fn">ResValue</span>(variant<span class="tok-prop">.name</span>)</span>
+<span class="line">)</span></code></pre>
+            </div>
+
+<p data-block="151">生成的文件在：</p>
+
+<div data-block="152" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">TEXT</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">build/intermediates/packaged_res/freeDebug/packageFreeDebugResources/values/values.xml</span></code></pre>
+            </div>
+
+<p data-block="153">内容只有一行：</p>
+
+<div data-block="154" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">XML</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">&lt;string name=&quot;variant_name&quot; translatable=&quot;false&quot;&gt;freeDebug&lt;/string&gt;</span></code></pre>
+            </div>
+
+<p data-block="155">注意，AGP 9.0 把 <code>resValues</code> 的默认值改成了关闭。示例工程第一次构建时因为没开 <code>buildFeatures.resValues</code>，<code>R.string.variant_name</code> 直接编译失败。这类“默认值变了”的坑，比语法错误更难查，因为代码本身没错，错的是构建配置。</p>
+
+<p data-block="156">资源还可以按语言、密度裁剪。<code>androidResources.localeFilters</code> 只保留指定语言的资源（<code>resConfigs</code> 的替代）；<code>androidResources.noCompress</code> 指定不压缩的文件后缀。前者能显著减小 APK，后者决定这些文件在 zip 里是否被再压一遍，常用于已经压缩过的文件（比如 <code>.zip</code>、<code>.mp3</code>）。</p>
+
+<h3 data-block="157" id="4-3-javac-kotlinc-classpath">4.3 代码：javac、kotlinc，以及它们看到的 classpath</h3>
+
+<p data-block="158">示例工程同时有 Java 和 Kotlin 源码，但没有 apply <code>org.jetbrains.kotlin.android</code>。Kotlin 由 AGP 9 的内置 Kotlin 支持编译：</p>
+
+<div data-block="159" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">TEXT</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">:app:compileFreeDebugKotlin</span>
+<span class="line">:app:compileFreeDebugJavaWithJavac</span></code></pre>
+            </div>
+
+<p data-block="160">Kotlin 的输出在：</p>
+
+<div data-block="161" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">TEXT</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">build/intermediates/built_in_kotlinc/freeDebug/compileFreeDebugKotlin/classes/</span></code></pre>
+            </div>
+
+<p data-block="162">里面能看到 <code>Greeting.class</code> 和 <code>META-INF/app.kotlin_module</code>。Java 的输出在：</p>
+
+<div data-block="163" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">TEXT</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">build/intermediates/javac/freeDebug/compileFreeDebugJavaWithJavac/classes/</span></code></pre>
+            </div>
+
+<p data-block="164">两个任务共享同一条 classpath：R.jar、依赖 AAR 里的 <code>classes.jar</code>、注解处理器、以及 <code>android.jar</code>。顺序上，Kotlin 先编译，Java 后编译，因为 Java 代码可能引用 Kotlin 类；Kotlin 代码也可能引用 Java 类，这时 Kotlin 编译器会读 Java 源码做符号解析，而不是等 javac 先产出 class。</p>
+
+<p data-block="165">内置 Kotlin 的实现方式值得说清楚：AGP 9.5.3 的 POM 里有运行时依赖 <code>org.jetbrains.kotlin:kotlin-gradle-plugin:2.2.10</code>，也有 <code>com.google.devtools.ksp:symbol-processing-gradle-plugin:2.2.10-2.0.2</code>。所以“内置”并没有把 Kotlin 编译器塞进 AGP：它把 KGP 变成 AGP 的运行时依赖，由 AGP 负责注册 Kotlin 编译任务、处理 source set 和 stdlib。你仍然可以显式声明更高的 KGP 版本，只是不能再 apply <code>kotlin-android</code> 插件（会和内置支持冲突）。</p>
+
+<p data-block="166">这里还有一个容易混淆的版本：Gradle 9.9.3 自己内嵌的 Kotlin 是 2.4.21，用于编译 <code>.gradle.kts</code> 脚本；你的 app 代码用的是 KGP 2.2.10。两个 Kotlin 版本同时存在，各管一摊。遇到“Kotlin 版本不兼容”的报错，先确认它说的是哪一个。</p>
+
+<p data-block="167">Java 版本也在这一层决定。<code>compileOptions</code> 控制 javac 的 source/target，<code>kotlinOptions.jvmTarget</code>（新 DSL 里逐步换成 <code>compilerOptions.jvmTarget</code>）控制 Kotlin 的字节码版本。两者不一致时，可能出现“Kotlin 编出的 class 版本高于 javac 目标”的错误。更稳的做法是用 Java toolchain：</p>
+
+<div data-block="168" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">KOTLIN</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">java {</span>
+<span class="line">    toolchain {</span>
+<span class="line">        languageVersion = JavaLanguageVersion<span class="tok-prop">.of</span>(<span class="tok-num">17</span>)</span>
+<span class="line">    }</span>
+<span class="line">}</span></code></pre>
+            </div>
+
+<p data-block="169">它会让 Gradle 找一个匹配的 JDK，而不是依赖当前 <code>JAVA_HOME</code>。</p>
+
+<p data-block="170">注解处理也在这里。KSP 的任务形如 <code>kspFreeDebugKotlin</code>，kapt 的任务形如 <code>kaptFreeDebugKotlin</code>；它们跑在编译之前，产出额外的源码或 class。KSP 比 kapt 快，原因是它不做完整的 Kotlin 编译，只做符号处理；但 KSP 需要处理器显式支持，不能直接替换所有 kapt 处理器。</p>
+
+<p data-block="171">代码编译阶段的常见失败：</p>
+
+<ul data-block="172"><li><code>cannot find symbol: class R</code>：R.jar 没生成，或者 <code>buildFeatures.buildConfig</code> / <code>resValues</code> 没开；</li><li><code>Duplicate class ... found in modules</code>：两个依赖带了同一个类，用 <code>:app:dependencies</code> 找来源，必要时 <code>exclude</code>；</li><li><code>Unsupported class file major version</code>：Gradle 跑的 JDK 和 AGP 要求不一致，AGP 9 要求 JDK 17；</li><li>注解处理器没跑：KSP/kapt 的配置问题，先看 <code>kspFreeDebugKotlin</code> 或 <code>kaptFreeDebugKotlin</code> 是否存在；</li><li>Compose 编译报错：Kotlin 2.x 之后 Compose 编译器是独立插件（<code>org.jetbrains.kotlin.plugin.compose</code>），版本要和 Kotlin 对齐。</li></ul>
+
+<h3 data-block="173" id="4-4-dex-d8-64k">4.4 Dex：D8 与 64K 方法数</h3>
+
+<p data-block="174">class 文件不能直接进 APK，要转成 DEX。debug 构建走 D8：</p>
+
+<div data-block="175" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">TEXT</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">:app:dexBuilderFreeDebug      → 逐 class 转 dex</span>
+<span class="line">:app:mergeProjectDexFreeDebug → 合并本模块的 dex</span>
+<span class="line">:app:mergeExtDexFreeDebug     → 合并外部依赖的 dex</span>
+<span class="line">:app:mergeLibDexFreeDebug     → 合并本地 library 的 dex</span>
+<span class="line">:app:mergeDexFreeDebug        → 合成最终 dex</span></code></pre>
+            </div>
+
+<p data-block="176">示例工程的 debug APK 里有 4 个 dex：</p>
+
+<div data-block="177" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">TEXT</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">classes.dex   5,073,596 字节（约 4.84 MB）</span>
+<span class="line">classes2.dex  14,876 字节</span>
+<span class="line">classes3.dex  3,052 字节</span>
+<span class="line">classes4.dex  121,716 字节</span></code></pre>
+            </div>
+
+<p data-block="178">这不是因为开了 multidex（<code>minSdk</code> 是 24，已经支持 native multidex）。AGP 会把不同来源的 dex（项目、外部库、混合 scope）分开合并，再打进 APK；单个 dex 接近 64K 方法引用上限时，还会继续拆分。示例工程的 <code>classes.dex</code> 里有 27,358 个方法引用：</p>
+
+<div data-block="179" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">BASH</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">dexdump -f classes<span class="tok-prop">.dex</span> | grep method_ids_size</span>
+<span class="line"><span class="tok-com"># method_ids_size     : 27358</span></span></code></pre>
+            </div>
+
+<p data-block="180">离 64K 还有距离，所以 4 个 dex 主要来自合并策略，而不是方法数爆了。这个区别很重要：方法数爆了要开 multidex 或做依赖裁剪；合并策略产生的多 dex 是正常的，不需要处理。</p>
+
+<p data-block="181">逐 class dexing 是 AGP 3.0 引入的：每个 class 单独产出 dex，再合并。好处是增量，改一个类只重 dex 一个类；代价是中间文件多、合并任务多。你在 <code>build/intermediates/dex/</code> 下看到的那些按来源分目录的 <code>classes.dex</code>，就是这套机制的产物。</p>
+
+<p data-block="182">D8 还负责 desugaring。Java 8 的 lambda、默认方法、静态接口方法，在低版本 Android 上需要转成匿名类或 companion class；<code>coreLibraryDesugaring</code> 则把 <code>java.time</code>、<code>java.util.stream</code> 这些库的调用转成兼容实现。示例工程没有开 core library desugaring，所以 <code>desugarFreeDebugFileDependencies</code> 只处理了文件依赖，没有引入 <code>j$</code> 类。如果开了，APK 里会多出一批 <code>j$.time.*</code> 之类的类，D8 的任务参数也会多一个 <code>--desugared-lib</code>。</p>
+
+<p data-block="183"><code>minSdk</code> 会影响 dex 的形态：<code>minSdk</code> ≥ 21 时可以用 native multidex，不需要 <code>MultiDexApplication</code>；<code>minSdk</code> &lt; 21 时要走 legacy multidex，AGP 会生成主 dex 列表。示例工程的 <code>minSdk</code> 是 24，所以没有这些额外任务。</p>
+
+<h3 data-block="184" id="4-5-apk-zip">4.5 打包与签名：APK 是一个 zip</h3>
+
+<p data-block="185"><code>packageFreeDebug</code> 把 dex、<code>.ap_</code>、合并后的清单、assets、native 库打进一个 zip，再做对齐和签名。示例工程的 APK 有 104 个 entry，其中：</p>
+
+<div data-block="186" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">TEXT</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">AndroidManifest.xml   5,004 字节（二进制 XML）</span>
+<span class="line">classes.dex           5,073,596 字节</span>
+<span class="line">resources.arsc        54,992 字节</span>
+<span class="line">res/...               资源文件</span>
+<span class="line">META-INF/CERT.SF      签名文件</span></code></pre>
+            </div>
+
+<p data-block="187">打包这一层，AGP 用了 <code>zipflinger</code>、<code>apkzlib</code>、<code>com.android.builder.internal.packaging.ApkFlinger</code> 这些实现；签名走 APK Signature Scheme。用 build-tools 里的 <code>apksigner</code> 验证：</p>
+
+<div data-block="188" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">TEXT</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">Verifies</span>
+<span class="line">Verified using v1 scheme (JAR signing): false</span>
+<span class="line">Verified using v2 scheme (APK Signature Scheme v2): true</span></code></pre>
+            </div>
+
+<p data-block="189"><code>minSdk</code> 是 24，v1 不是必需的；v2 覆盖整个 APK 文件，校验更严格。再跑一次 <code>zipalign -c -v 4</code>，能确认所有 entry 都按 4 字节对齐：</p>
+
+<div data-block="190" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">TEXT</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">Verification successful</span></code></pre>
+            </div>
+
+<p data-block="191">对齐不是可选项：未对齐的 APK 在部分设备上会因为 <code>mmap</code> 失败而无法安装。</p>
+
+<p data-block="192">v2 签名覆盖整个 APK 文件，包括 zip 的中央目录。这意味着签名之后不能再改 APK：重新 <code>zipalign</code>、删一个文件、改一个 entry，都会让 v2 校验失败。CI 里如果有“构建完再往 APK 里塞点东西”的步骤，要么放在签名之前，要么用 <code>apksigner</code> 重新签名。v1 签名只覆盖 entry 内容，所以它对“签名后改 zip 结构”稍微宽容一点，但这不是可以依赖的行为。</p>
+
+<p data-block="193">签名方案有四个版本：</p>
+
+<ul data-block="194"><li>v1：JAR 签名，逐 entry 校验，兼容性最好，但慢；</li><li>v2：整文件签名，Android 7.0 起支持；</li><li>v3：在 v2 基础上支持密钥轮换；</li><li>v4：配合 <code>.idsig</code> 文件，用于增量安装。</li></ul>
+
+<p data-block="195">AGP 会根据 <code>minSdk</code> 选择默认方案，也可以在 <code>signingConfig</code> 里显式开关。v4 不是所有场景都需要；它主要服务于 <code>adb install --incremental</code> 这类增量安装。</p>
+
+<p data-block="196">签名配置本身也有坑。示例工程第一次构建时，AGP 尝试创建默认的 <code>~/.android/debug.keystore</code>，在受限环境下直接 <code>AccessDeniedException</code>。显式配置一个 signingConfig 就能绕开：</p>
+
+<div data-block="197" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">KOTLIN</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">android {</span>
+<span class="line">    signingConfigs {</span>
+<span class="line">        <span class="tok-fn">create</span>(<span class="tok-str">&quot;labDebug&quot;</span>) {</span>
+<span class="line">            storeFile = <span class="tok-fn">file</span>(<span class="tok-str">&quot;lab-debug.keystore&quot;</span>)</span>
+<span class="line">            storePassword = <span class="tok-str">&quot;android&quot;</span></span>
+<span class="line">            keyAlias = <span class="tok-str">&quot;androiddebugkey&quot;</span></span>
+<span class="line">            keyPassword = <span class="tok-str">&quot;android&quot;</span></span>
+<span class="line">        }</span>
+<span class="line">    }</span>
+<span class="line">    buildTypes {</span>
+<span class="line">        <span class="tok-fn">getByName</span>(<span class="tok-str">&quot;debug&quot;</span>) {</span>
+<span class="line">            signingConfig = signingConfigs<span class="tok-prop">.getByName</span>(<span class="tok-str">&quot;labDebug&quot;</span>)</span>
+<span class="line">        }</span>
+<span class="line">    }</span>
+<span class="line">}</span></code></pre>
+            </div>
+
+<p data-block="198">生产环境当然不能把密码写在构建脚本里，应该从环境变量或 CI 的 secret 注入。这里写出来只是为了说明：debug 构建也会签名，而且默认签名位置在本机用户目录下；CI 容器里没有这个目录时，构建会以“看起来和签名无关”的方式失败。</p>
+
+<p data-block="199">打包阶段还有几个与体积相关的开关：</p>
+
+<ul data-block="200"><li><code>packaging.jniLibs.useLegacyPackaging</code>：是否把 <code>.so</code> 压缩进 APK；不压缩可以 <code>mmap</code>，但 APK 变大；</li><li><code>android:extractNativeLibs</code>：清单里的标志，决定安装时是否解压 native 库；</li><li><code>packaging.resources.excludes</code> / <code>pickFirsts</code>：处理重复的 META-INF 文件；</li><li><code>dependenciesInfo.includeInApk</code>：是否在 APK 里写入依赖信息。</li></ul>
+
+<p data-block="201">这些开关在 debug 和 release 上可以不同。示例工程的 release APK 只有 30 个 entry：资源收缩删掉了不可达资源，R8 删掉了不可达代码，空的资源目录也随之消失。</p>
+
+<h3 data-block="202" id="4-6-r8">4.6 优化：R8 与资源收缩</h3>
+
+<p data-block="203">release 构建多做了几件事：</p>
+
+<div data-block="204" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">TEXT</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">:app:minifyPaidReleaseWithR8</span>
+<span class="line">:app:convertShrunkResourcesToBinaryPaidRelease</span>
+<span class="line">:app:optimizePaidReleaseResources</span>
+<span class="line">:app:lintVitalAnalyzePaidRelease</span></code></pre>
+            </div>
+
+<p data-block="205">R8 把缩减、混淆、优化、dex 合成一步做完；资源收缩则把不可达的资源从 <code>resources.arsc</code> 里删掉。示例工程的结果：</p>
+
+<div data-block="206" class="table-wrap"><table><thead><tr><th>指标</th><th>debug</th><th>release</th></tr></thead><tbody><tr><td>APK 体积</td><td>2,019 KB</td><td>58 KB</td></tr><tr><td>APK entry 数</td><td>104</td><td>30</td></tr><tr><td>dex 数量</td><td>4</td><td>1</td></tr><tr><td>classes.dex</td><td>4.84 MB</td><td>53 KB</td></tr><tr><td>resources.arsc</td><td>54,992 字节</td><td>4,872 字节</td></tr><tr><td>产物</td><td>APK</td><td>APK + mapping/usage/resources.txt</td></tr></tbody></table></div>
+
+<p data-block="207">R8 的输出不只有 APK：</p>
+
+<div data-block="208" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">TEXT</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">build/outputs/mapping/paidRelease/</span>
+<span class="line">├─ mapping.txt        352 KB   混淆映射，retrace 用</span>
+<span class="line">├─ usage.txt          167 KB   被删掉的类与方法</span>
+<span class="line">├─ resources.txt      6 KB     每条资源为什么保留或删除</span>
+<span class="line">├─ configuration.txt  12.5 KB  合并后的 keep 规则</span>
+<span class="line">└─ seeds.txt          5.1 KB   保留的入口</span></code></pre>
+            </div>
+
+<p data-block="209"><code>mapping.txt</code> 比 APK 本身大六倍。线上崩溃栈要还原，必须把这个文件和对应版本的 APK 一起归档；丢了它，混淆后的堆栈基本没法读。R8 还会在 <code>SourceFile</code> 属性里写入 <code>r8-map-id-&lt;MAP_ID&gt;</code>（AGP 8.12 起），Logcat 可以据此自动找映射文件。</p>
+
+<p data-block="210">R8 full mode 从 AGP 8.0 起默认开启，keep 规则比 ProGuard 兼容模式更严格。升级时如果 release 崩溃而 debug 正常，先看 <code>usage.txt</code> 和 <code>configuration.txt</code>，再看是不是漏了 keep 规则。<code>-keep class A</code> 在 AGP 9 的 strict full mode 下不再隐含保留默认构造器，需要显式写 <code>-keep class A { &lt;init&gt;(); }</code>。</p>
+
+<p data-block="211">资源收缩依赖代码收缩。<code>shrinkResources = true</code> 只有在 <code>minifyEnabled = true</code> 时才生效；单独开资源收缩，AGP 会警告并忽略。资源收缩的判定依据是 R8 的引用图：<code>resources.txt</code> 里会写清楚每条资源是“reachable from dex”还是“not reachable”。示例工程里 <code>string:variant_name</code> 是可达的，因为 <code>MainActivity</code> 里用了 <code>R.string.variant_name</code>；一批 <code>attr:*</code> 是不可达的，于是被删掉。</p>
+
+<p data-block="212">Release 构建还会跑 <code>lintVital</code>。它只检查会导致运行时崩溃的 lint 规则，比完整 lint 快，通常在 <code>assembleRelease</code> 里自动触发。如果 CI 上 release 构建莫名多出十几秒，先看 <code>lintVitalAnalyze*</code> / <code>lintVitalReport*</code> 有没有在跑。</p>
+
+<figure data-block="213" class="prose-figure"><img src="/images/android-gradle-plugin/07-r8.webp" alt="同一个 classes 目录，两条去 dex 的路" loading="lazy" /></figure>
+
+<blockquote data-block="214"><p>debug 与 release 的分叉。R8 的产物里，mapping.txt 比 APK 大得多，这是发布流程必须归档它的原因。</p></blockquote>
+
+<h3 data-block="215" id="4-7-apk-aab">4.7 APK 与 AAB：同一条管线的两种封装</h3>
+
+<p data-block="216"><code>assembleFreeDebug</code> 产出 APK；<code>bundleFreeRelease</code> 产出 AAB。两者的前半段走同一套阶段：清单、资源、代码、Dex 的逻辑相同，具体任务名在最后一段分叉。</p>
+
+<p data-block="217">APK 是一个可以直接安装的 zip；AAB 不是。AAB 里按 module 组织（base、feature），清单是 proto 格式，资源是 <code>resources.pb</code>，还带一份 BundleConfig。Google Play 收到 AAB 后，用 bundletool 按设备配置生成 split APK；本地可以用 <code>bundletool build-apks</code> 做同样的事。</p>
+
+<p data-block="218">这个差异带来两个实际后果。一个后果是 AAB 的体积不等于用户下载的体积：Play 只下发设备需要的 density、ABI、语言资源。另一个后果是调试链路更长，你不能 <code>adb install</code> 一个 <code>.aab</code>，要先转成 APK 集。示例工程只跑了 APK，但 <code>bundleFreeRelease</code> 这套任务是存在的，任务名与 <code>assemble</code> 平行。</p>
+
+<p data-block="219"><code>BundleConfig</code> 控制拆分粒度：</p>
+
+<div data-block="220" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">KOTLIN</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">android {</span>
+<span class="line">    bundle {</span>
+<span class="line">        language { enableSplit = <span class="tok-kw">true</span> }</span>
+<span class="line">        density { enableSplit = <span class="tok-kw">true</span> }</span>
+<span class="line">        abi { enableSplit = <span class="tok-kw">true</span> }</span>
+<span class="line">    }</span>
+<span class="line">}</span></code></pre>
+            </div>
+
+<p data-block="221">关掉某一项，对应的资源就会打进 base module，所有设备都下载。这不是“越小越好”的开关：拆得太细会增加 Play 的组装复杂度，也可能让某些设备拿到不完整的资源。默认值通常是合理的，除非你有明确的按需下发策略。</p>
+
+<h3 data-block="222" id="section-27">一张表</h3>
+
+<div data-block="223" class="table-wrap"><table><thead><tr><th>阶段</th><th>关键任务</th><th>工具</th><th>主要产物</th><th>常见失败</th></tr></thead><tbody><tr><td>清单</td><td><code>processFreeDebugMainManifest</code></td><td>ManifestMerger2</td><td><code>merged_manifest/.../AndroidManifest.xml</code></td><td>merger failed、属性冲突</td></tr><tr><td>资源编译</td><td><code>mergeFreeDebugResources</code></td><td>AAPT2 compile</td><td><code>merged_res/.../*.flat</code></td><td>资源名非法、属性缺失</td></tr><tr><td>资源链接</td><td><code>processFreeDebugResources</code></td><td>AAPT2 link</td><td><code>.ap_</code>、<code>R.jar</code>、<code>R.txt</code></td><td>aapt2 link 报错</td></tr><tr><td>代码</td><td><code>compileFreeDebugKotlin</code>、<code>compileFreeDebugJavaWithJavac</code></td><td>kotlinc / javac</td><td><code>classes/</code></td><td>找不到 R、duplicate class</td></tr><tr><td>Dex</td><td><code>dexBuilderFreeDebug</code>、<code>merge*Dex</code></td><td>D8</td><td><code>dex/.../classes*.dex</code></td><td>64K 方法数、重复类</td></tr><tr><td>打包</td><td><code>packageFreeDebug</code></td><td>zipflinger / apkzlib</td><td><code>app-free-debug.apk</code></td><td>签名、对齐、v2 校验</td></tr><tr><td>优化</td><td><code>minifyPaidReleaseWithR8</code></td><td>R8</td><td>APK + mapping</td><td>keep 规则、missing class</td></tr></tbody></table></div>
+
+<h2 data-block="224" id="5-api">
+              5. API 为什么长这样
+              <a class="anchor" href="#5-api">链接到此标题</a>
+            </h2>
+
+<p data-block="225">AGP 的 API 不是一次设计出来的。它被三次压力推着走：增量、缓存、IDE 同步。理解这三次压力，比背 API 名字有用。</p>
+
+<figure data-block="226" class="prose-figure"><img src="/images/android-gradle-plugin/08-history.webp" alt="十年，两次换轨" loading="lazy" /></figure>
+
+<blockquote data-block="227"><p>上面是扩展点的演化，下面是构建性能的演化。两条线不是平行的：每一次性能架构的变化，都会淘汰一批旧的扩展点。</p></blockquote>
+
+<h3 data-block="228" id="2015-transform-api">2015：Transform API</h3>
+
+<p data-block="229">AGP 1.5（2015 年 11 月）引入 Transform API，允许第三方插件在 class 转 dex 之前修改字节码。它的设计在发布说明里写得很清楚：</p>
+
+<ul data-block="230"><li>transform 注册在全局，对所有 variant 生效；</li><li>可以作用于当前工程、子工程、外部依赖；</li><li>多个 transform 的执行顺序由注册顺序决定，第三方插件无法控制；</li><li>不涉及任务连线，AGP 自己安排。</li></ul>
+
+<p data-block="231">这套设计在 2015 年是合理的：当时构建规模小，字节码插桩是刚需，先让插件能改 class 最重要。但它有三个结构性问题：全局注册意味着“一个变体出问题，所有变体都受影响”；没有产物语义意味着 AGP 无法判断 transform 的输入输出；不能控制顺序意味着插件之间靠约定，而不是靠依赖。</p>
+
+<h3 data-block="232" id="2017-3-0">2017：3.0 与变体感知</h3>
+
+<p data-block="233">AGP 3.0（2017 年 10 月）是一次大改：Gradle 4.1，AAPT2 默认开启，逐 class dexing，变体感知的依赖管理，<code>implementation</code> / <code>api</code> 替代 <code>compile</code>。发布说明里给了一组数字：约 130 个模块的骨架工程，配置时间从 2 分钟降到 2.5 秒，单行 Java 改动从 2 分 15 秒降到 6.4 秒。</p>
+
+<p data-block="234">这组数字来自一个“没有代码和资源、只有大量模块和外部依赖”的骨架工程，不能直接套到真实项目上。但它说明了一件事：构建性能的瓶颈不只在编译，还在配置和任务图。AGP 3.0 的很多设计，都是围绕“让不相关的模块不参与”展开的。</p>
+
+<h3 data-block="235" id="2020-2023-variant-api-transform">2020–2023：Variant API 与 Transform 的退场</h3>
+
+<p data-block="236">AGP 4.1 / 4.2 开始孵化新的 Variant API，7.0（2021 年 7 月）稳定，同时把 JDK 要求提到 11。新的 API 把扩展点从“任务”移到“变体 + 产物”：</p>
+
+<ul data-block="237"><li><code>androidComponents.onVariants</code> 拿到 <code>Variant</code> 对象，读属性、写属性；</li><li><code>variant.sources</code> 挂生成的源目录；</li><li><code>variant.artifacts</code> 读、替换、追加、转换中间产物；</li><li><code>variant.instrumentation</code> 用 ASM 做字节码插桩。</li></ul>
+
+<p data-block="238">7.2 把 Transform API 标记为弃用，8.0 直接删除。官方 API 更新页给的理由很直接：使用 Transform API 的项目会迫使 AGP 走一条优化程度更低的构建流程，导致构建时间大幅回退；而且 Transform API 很难和 Gradle 的其他特性组合。</p>
+
+<p data-block="239">替换被拆成三套按用例划分的接口：</p>
+
+<ul data-block="240"><li>改字节码 → Instrumentation API（<code>AsmClassVisitorFactory</code>）；</li><li>加生成的 class → Artifacts API 的 <code>ScopedArtifact.CLASSES</code>；</li><li>做全量分析 → <code>Artifacts.forScope(...).toTransform(...)</code>。</li></ul>
+
+<p data-block="241">这套拆分的目标是让每个用例都有明确的输入输出，从而能被增量、缓存和并行调度；“更优雅”只是副作用。</p>
+
+<h3 data-block="242" id="2023-8-0">2023：8.0 的默认值</h3>
+
+<p data-block="243">AGP 8.0（2023 年 4 月）除了删 Transform，还改了一批默认值：</p>
+
+<ul data-block="244"><li><code>namespace</code> 必填，<code>package</code> 从清单里退场；</li><li><code>BuildConfig</code> 默认不生成；</li><li><code>nonTransitiveRClass</code> 默认开启；</li><li>R8 full mode 默认开启；</li><li>缺少 class 时 R8 直接报错，而不是警告。</li></ul>
+
+<p data-block="245">这些默认值在 8.x 上一直生效，很多“升级 AGP 后编译不过”的问题，根源都在这里。</p>
+
+<h3 data-block="246" id="2026-9-0-10-0">2026：9.0 与 10.0</h3>
+
+<p data-block="247">AGP 9.0（2026 年 1 月）把新 DSL 接口变成唯一实现，旧的 <code>BaseExtension</code> 和 <code>applicationVariants</code> 不再默认暴露；内置 Kotlin 默认开启，KGP 2.2.10 成为运行时依赖；同时改了一批默认值：</p>
+
+<div data-block="248" class="table-wrap"><table><thead><tr><th>属性</th><th>8.13</th><th>9.0</th><th>影响</th></tr></thead><tbody><tr><td><code>android.newDsl</code></td><td>false</td><td>true</td><td>旧 DSL / 旧 Variant API 默认不可用</td></tr><tr><td><code>android.builtInKotlin</code></td><td>false</td><td>true</td><td>不用再 apply <code>kotlin-android</code></td></tr><tr><td><code>android.uniquePackageNames</code></td><td>false</td><td>true</td><td>library 包名必须唯一</td></tr><tr><td><code>android.useAndroidX</code></td><td>false</td><td>true</td><td>默认使用 AndroidX</td></tr><tr><td><code>android.sdk.defaultTargetSdkToCompileSdkIfUnset</code></td><td>false</td><td>true</td><td>未设置 targetSdk 时跟随 compileSdk</td></tr><tr><td><code>android.enableAppCompileTimeRClass</code></td><td>false</td><td>true</td><td>app 的 R 不再 final</td></tr><tr><td><code>android.r8.optimizedResourceShrinking</code></td><td>false</td><td>true</td><td>资源收缩并入 R8</td></tr><tr><td><code>android.r8.strictFullModeForKeepRules</code></td><td>false</td><td>true</td><td>keep 规则更严格</td></tr><tr><td><code>android.defaults.buildfeatures.resvalues</code></td><td>true</td><td>false</td><td>需要显式 <code>buildFeatures.resValues = true</code></td></tr></tbody></table></div>
+
+<p data-block="249">AGP 10.0 计划在 2026 年末完成向纯 lazy 模型的迁移：所有属性用 <code>Provider</code> / <code>Property</code>，任务图可以在 configuration cache 中序列化，多工程可以并行配置（project isolation）。到那时，<code>android.newDsl</code> 和 <code>android.builtInKotlin</code> 这两个逃生门会被移除。</p>
+
+<p data-block="250">还有一条对插件作者影响更大的变化：AGP 10 计划把 <code>com.android.tools.build:gradle</code> 里的内部类对插件编译隐藏，只暴露 <code>gradle-api</code>。现在还能 <code>import com.android.build.gradle.internal.*</code> 的代码，到那时会编译失败；而且没有“手动加依赖”的绕法。这不是突然收紧，而是把 7.0 以来“公开 API / 内部实现”的边界真正落到编译期。</p>
+
+<h3 data-block="251" id="section-34">三代扩展点的差别</h3>
+
+<p data-block="252">把 1.5、7.0、9.0 三个时间点放在一起，会发现扩展点的抽象层次变了三次：</p>
+
+<div data-block="253" class="table-wrap"><table><thead><tr><th>年代</th><th>扩展点</th><th>作用对象</th><th>输入输出</th><th>能否增量</th></tr></thead><tbody><tr><td>1.5</td><td>Transform</td><td>整批 class</td><td>隐式</td><td>很难</td></tr><tr><td>7.0</td><td>Variant API + Artifacts</td><td>变体、产物</td><td>显式</td><td>可以</td></tr><tr><td>9.0</td><td>纯 lazy 的 Variant API</td><td>变体、产物、任务图</td><td>显式 + 惰性</td><td>可以，且可缓存</td></tr></tbody></table></div>
+
+<p data-block="254">第一代是“给你一个口子，你自己改”；第二代是“给你变体和产物，你声明要做什么”；第三代是“连声明本身都延迟到需要时才计算”。每往下一代，插件能做的事情更受约束，但构建系统能做的优化更多。</p>
+
+<h3 data-block="255" id="section-35">弃用策略</h3>
+
+<p data-block="256">AGP 的弃用策略是“大版本内保留，下一个大版本移除”。官方文档写得很明确：在 AGP 7.0 弃用的 API，7.x 仍然可用但会警告，8.0 删除。这解释了为什么升级 AGP 大版本时总会遇到一批“昨天还能编译”的插件：它们不是坏了，是被移除了。</p>
+
+<p data-block="257">对插件作者来说，这意味着两件事：不要依赖 <code>com.android.build.gradle.internal.*</code>，它在任何版本都可能变；尽量依赖 <code>gradle-api</code> 里的公开接口，它们的生命周期有承诺。</p>
+
+<h2 data-block="258" id="6-agp">
+              6. 写一个 AGP 插件
+              <a class="anchor" href="#6-agp">链接到此标题</a>
+            </h2>
+
+<p data-block="259">下面这个插件做三件事，正好覆盖 Variant API 的三个主要挂载点：</p>
+
+<ol data-block="260"><li>给每个变体写一个 <code>BuildConfig</code> 字段和一个 <code>resValue</code>；</li><li>生成一个 Java 源文件，挂进编译；</li><li>在合并后的清单里插入一条 <code>meta-data</code>。</li></ol>
+
+<h3 data-block="261" id="6-1">6.1 放在哪里</h3>
+
+<p data-block="262">三种常见位置：</p>
+
+<ul data-block="263"><li><code>buildSrc/</code>：Gradle 内置的构建逻辑目录，自动编译、自动进 classpath。简单，但每次改动都会让整个构建的配置缓存失效，大项目里代价高。</li><li><code>build-logic/</code>（included build）：把插件当成一个独立工程，用 <code>includeBuild(&quot;build-logic&quot;)</code> 引入。配置缓存友好，可以单独测试，推荐。</li><li>独立仓库 + 发布：给多个项目复用，需要发布到 Maven，插件使用者只依赖 <code>gradle-api</code>。</li></ul>
+
+<p data-block="264">示例工程用第二种。<code>settings.gradle.kts</code>：</p>
+
+<div data-block="265" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">KOTLIN</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">pluginManagement {</span>
+<span class="line">    repositories { <span class="tok-fn">google</span>(); <span class="tok-fn">mavenCentral</span>(); <span class="tok-fn">gradlePluginPortal</span>() }</span>
+<span class="line">    <span class="tok-fn">includeBuild</span>(<span class="tok-str">&quot;build-logic&quot;</span>)</span>
+<span class="line">}</span></code></pre>
+            </div>
+
+<p data-block="266"><code>build-logic/build.gradle.kts</code>：</p>
+
+<div data-block="267" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">KOTLIN</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">plugins {</span>
+<span class="line">    <span class="tok-str">`kotlin-dsl`</span></span>
+<span class="line">    <span class="tok-str">`java-gradle-plugin`</span></span>
+<span class="line">}</span>
+<span class="line"></span>
+<span class="line">dependencies {</span>
+<span class="line">    <span class="tok-fn">implementation</span>(<span class="tok-str">&quot;com.android.tools.build:gradle-api:9.5.3&quot;</span>)</span>
+<span class="line">}</span>
+<span class="line"></span>
+<span class="line">gradlePlugin {</span>
+<span class="line">    plugins {</span>
+<span class="line">        <span class="tok-fn">create</span>(<span class="tok-str">&quot;variantInventory&quot;</span>) {</span>
+<span class="line">            id = <span class="tok-str">&quot;com.example.inventory&quot;</span></span>
+<span class="line">            implementationClass = <span class="tok-str">&quot;com.example.buildlogic.VariantInventoryPlugin&quot;</span></span>
+<span class="line">        }</span>
+<span class="line">    }</span>
+<span class="line">}</span></code></pre>
+            </div>
+
+<p data-block="268"><code>java-gradle-plugin</code> 负责生成 plugin marker，<code>kotlin-dsl</code> 提供 Kotlin DSL 的扩展函数（比如 <code>tasks.register&lt;T&gt;</code>）。<code>gradle-api</code> 用 <code>implementation</code>，因为 <code>build-logic</code> 在构建内运行，AGP 的实现在运行时由主工程提供。</p>
+
+<h3 data-block="269" id="6-2">6.2 三个挂载点</h3>
+
+<p data-block="270">插件的骨架：</p>
+
+<p data-block="271">下面只保留核心调用；完整 import、两个 Task 类的实现，以及 build-logic 的配置在 <code>research/C-lab.md</code> 里。<code>tasks.register&lt;T&gt;</code> 来自 <code>org.gradle.kotlin.dsl.register</code>，忘了这个 import 会得到一个“没有这个函数”的编译错误。</p>
+
+<div data-block="272" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">KOTLIN</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line"><span class="tok-kw">abstract</span> <span class="tok-kw">class</span> VariantInventoryPlugin : Plugin&lt;Project&gt; {</span>
+<span class="line"></span>
+<span class="line">    <span class="tok-kw">override</span> <span class="tok-kw">fun</span> <span class="tok-fn">apply</span>(project: Project) {</span>
+<span class="line">        project<span class="tok-prop">.plugins</span><span class="tok-prop">.withId</span>(<span class="tok-str">&quot;com.android.application&quot;</span>) {</span>
+<span class="line">            <span class="tok-kw">val</span> android = project<span class="tok-prop">.extensions</span></span>
+<span class="line">                <span class="tok-prop">.getByType</span>(ApplicationAndroidComponentsExtension:<span class="tok-prop">:class</span><span class="tok-prop">.java</span>)</span>
+<span class="line"></span>
+<span class="line">            android<span class="tok-prop">.onVariants</span> { variant -&gt;</span>
+<span class="line">                <span class="tok-com">// 1. BuildConfig + resValue</span></span>
+<span class="line">                variant<span class="tok-prop">.buildConfigFields</span>?<span class="tok-prop">.put</span>(</span>
+<span class="line">                    <span class="tok-str">&quot;VARIANT_NAME&quot;</span>,</span>
+<span class="line">                    <span class="tok-fn">BuildConfigField</span>(<span class="tok-str">&quot;String&quot;</span>, <span class="tok-str">&quot;\&quot;${variant.name}\&quot;&quot;</span>, <span class="tok-str">&quot;from the Variant API&quot;</span>)</span>
+<span class="line">                )</span>
+<span class="line">                variant<span class="tok-prop">.resValues</span><span class="tok-prop">.put</span>(</span>
+<span class="line">                    variant<span class="tok-prop">.makeResValueKey</span>(<span class="tok-str">&quot;string&quot;</span>, <span class="tok-str">&quot;variant_name&quot;</span>),</span>
+<span class="line">                    <span class="tok-fn">ResValue</span>(variant<span class="tok-prop">.name</span>)</span>
+<span class="line">                )</span>
+<span class="line"></span>
+<span class="line">                <span class="tok-com">// 2. 生成源目录</span></span>
+<span class="line">                <span class="tok-kw">val</span> stampTask = project<span class="tok-prop">.tasks</span><span class="tok-prop">.register</span>&lt;GenerateVariantStampTask&gt;(</span>
+<span class="line">                    variant<span class="tok-prop">.computeTaskName</span>(<span class="tok-str">&quot;generate&quot;</span>, <span class="tok-str">&quot;VariantStamp&quot;</span>)</span>
+<span class="line">                ) {</span>
+<span class="line">                    variantName<span class="tok-prop">.set</span>(variant<span class="tok-prop">.name</span>)</span>
+<span class="line">                    buildType<span class="tok-prop">.set</span>(variant<span class="tok-prop">.buildType</span> ?: <span class="tok-str">&quot;none&quot;</span>)</span>
+<span class="line">                }</span>
+<span class="line">                variant<span class="tok-prop">.sources</span><span class="tok-prop">.java</span>?<span class="tok-prop">.addGeneratedSourceDirectory</span>(stampTask) { it<span class="tok-prop">.outputDir</span> }</span>
+<span class="line"></span>
+<span class="line">                <span class="tok-com">// 3. 转换合并后的清单</span></span>
+<span class="line">                <span class="tok-kw">val</span> manifestTask = project<span class="tok-prop">.tasks</span><span class="tok-prop">.register</span>&lt;StampManifestTask&gt;(</span>
+<span class="line">                    variant<span class="tok-prop">.computeTaskName</span>(<span class="tok-str">&quot;stamp&quot;</span>, <span class="tok-str">&quot;Manifest&quot;</span>)</span>
+<span class="line">                ) {</span>
+<span class="line">                    variantName<span class="tok-prop">.set</span>(variant<span class="tok-prop">.name</span>)</span>
+<span class="line">                }</span>
+<span class="line">                variant<span class="tok-prop">.artifacts</span><span class="tok-prop">.use</span>(manifestTask)</span>
+<span class="line">                    <span class="tok-prop">.wiredWithFiles</span>({ it<span class="tok-prop">.inputManifest</span> }, { it<span class="tok-prop">.outputManifest</span> })</span>
+<span class="line">                    <span class="tok-prop">.toTransform</span>(SingleArtifact<span class="tok-prop">.MERGED_MANIFEST</span>)</span>
+<span class="line">            }</span>
+<span class="line">        }</span>
+<span class="line">    }</span>
+<span class="line">}</span></code></pre>
+            </div>
+
+<figure data-block="273" class="prose-figure"><img src="/images/android-gradle-plugin/09-hooks.webp" alt="插件只做三件事：读变体、接线、交产物" loading="lazy" /></figure>
+
+<blockquote data-block="274"><p>左边是插件骨架，右边是三个挂载点对应的产物。虚线不是调用关系，是“这段代码最终写到了哪个文件”。</p></blockquote>
+
+<p data-block="275"><code>withId(&quot;com.android.application&quot;)</code> 很重要。不要在插件里直接 <code>project.pluginManager.apply(&quot;com.android.application&quot;)</code>，也不要假设 AGP 已经应用；<code>withId</code> 会在插件被应用时回调，顺序由 Gradle 保证。 <code>onVariants</code> 是配置阶段的回调。它拿到的 <code>Variant</code> 对象上的属性是 <code>Property</code> / <code>MapProperty</code>，可以读、可以设，但不要在配置阶段 <code>get()</code>。上面三个挂载点分别对应三种惰性连接：</p>
+
+<p data-block="276"><strong>BuildConfig 与 resValue。</strong> 这两个值会被 AGP 带去生成任务，最终写成 <code>BuildConfig.java</code> 和 <code>values.xml</code>。注意 AGP 9 的 <code>resValues</code> 默认关闭，模块里需要开：</p>
+
+<div data-block="277" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">KOTLIN</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">android {</span>
+<span class="line">    buildFeatures {</span>
+<span class="line">        buildConfig = <span class="tok-kw">true</span></span>
+<span class="line">        resValues = <span class="tok-kw">true</span></span>
+<span class="line">    }</span>
+<span class="line">}</span></code></pre>
+            </div>
+
+<p data-block="278">第一次构建时如果只开了 <code>buildConfig</code>，<code>R.string.variant_name</code> 会编译失败；这正是示例工程踩过的坑。</p>
+
+<p data-block="279"><strong>生成源目录。</strong> <code>sources.java.addGeneratedSourceDirectory(task) { it.outputDir }</code> 做两件事：把任务的输出目录注册为这个变体的 Java 源目录；让 AGP 自动把任务接到编译任务之前。输出目录的位置由 AGP 决定（<code>build/generated/java/generateFreeDebugVariantStamp/</code>），你不需要自己拼路径。</p>
+
+<p data-block="280">任务本身：</p>
+
+<div data-block="281" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">KOTLIN</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line"><span class="tok-kw">abstract</span> <span class="tok-kw">class</span> GenerateVariantStampTask : <span class="tok-fn">DefaultTask</span>() {</span>
+<span class="line"></span>
+<span class="line">    @get<span class="tok-prop">:Input</span> <span class="tok-kw">abstract</span> <span class="tok-kw">val</span> variantName: Property&lt;String&gt;</span>
+<span class="line">    @get<span class="tok-prop">:Input</span> <span class="tok-kw">abstract</span> <span class="tok-kw">val</span> buildType: Property&lt;String&gt;</span>
+<span class="line">    @get<span class="tok-prop">:OutputDirectory</span> <span class="tok-kw">abstract</span> <span class="tok-kw">val</span> outputDir: DirectoryProperty</span>
+<span class="line"></span>
+<span class="line">    @TaskAction</span>
+<span class="line">    <span class="tok-kw">fun</span> <span class="tok-fn">generate</span>() {</span>
+<span class="line">        <span class="tok-kw">val</span> dir = outputDir<span class="tok-prop">.get</span>()<span class="tok-prop">.asFile</span><span class="tok-prop">.resolve</span>(<span class="tok-str">&quot;com/example/app&quot;</span>)</span>
+<span class="line">        dir<span class="tok-prop">.mkdirs</span>()</span>
+<span class="line">        dir<span class="tok-prop">.resolve</span>(<span class="tok-str">&quot;VariantStamp.java&quot;</span>)<span class="tok-prop">.writeText</span>(</span>
+<span class="line">            <span class="tok-str">&quot;&quot;</span>&quot;</span>
+<span class="line">            <span class="tok-kw">package</span> com<span class="tok-prop">.example</span><span class="tok-prop">.app</span>;</span>
+<span class="line"></span>
+<span class="line">            <span class="tok-kw">public</span> final <span class="tok-kw">class</span> VariantStamp {</span>
+<span class="line">                <span class="tok-kw">public</span> static final String VARIANT = <span class="tok-str">&quot;${variantName.get()}&quot;</span>;</span>
+<span class="line">                <span class="tok-kw">public</span> static final String BUILD_TYPE = <span class="tok-str">&quot;${buildType.get()}&quot;</span>;</span>
+<span class="line">            }</span>
+<span class="line">            <span class="tok-str">&quot;&quot;</span>&quot;<span class="tok-prop">.trimIndent</span>()</span>
+<span class="line">        )</span>
+<span class="line">    }</span>
+<span class="line">}</span></code></pre>
+            </div>
+
+<p data-block="282"><strong>清单转换。</strong> <code>variant.artifacts.use(task).wiredWithFiles(input, output).toTransform(SingleArtifact.MERGED_MANIFEST)</code> 是 Artifacts API 的标准写法：</p>
+
+<ul data-block="283"><li><code>use(task)</code> 把任务接进产物管线；</li><li><code>wiredWithFiles</code> 把任务的输入输出属性接到 AGP 的产物上；</li><li><code>toTransform</code> 表示“用我的输出替换这个产物”。</li></ul>
+
+<p data-block="284">AGP 会安排任务顺序，让 <code>stampFreeDebugManifest</code> 跑在 <code>processFreeDebugMainManifest</code> 之后、<code>processFreeDebugManifestForPackage</code> 之前。你不需要知道这两个任务的名字，也不需要手动 <code>dependsOn</code>。</p>
+
+<p data-block="285">转换任务：</p>
+
+<div data-block="286" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">KOTLIN</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line"><span class="tok-kw">abstract</span> <span class="tok-kw">class</span> StampManifestTask : <span class="tok-fn">DefaultTask</span>() {</span>
+<span class="line"></span>
+<span class="line">    @get<span class="tok-prop">:Input</span> <span class="tok-kw">abstract</span> <span class="tok-kw">val</span> variantName: Property&lt;String&gt;</span>
+<span class="line">    @get<span class="tok-prop">:InputFile</span> <span class="tok-kw">abstract</span> <span class="tok-kw">val</span> inputManifest: RegularFileProperty</span>
+<span class="line">    @get<span class="tok-prop">:OutputFile</span> <span class="tok-kw">abstract</span> <span class="tok-kw">val</span> outputManifest: RegularFileProperty</span>
+<span class="line"></span>
+<span class="line">    @TaskAction</span>
+<span class="line">    <span class="tok-kw">fun</span> <span class="tok-fn">stamp</span>() {</span>
+<span class="line">        <span class="tok-kw">val</span> source = inputManifest<span class="tok-prop">.get</span>()<span class="tok-prop">.asFile</span><span class="tok-prop">.readText</span>()</span>
+<span class="line">        <span class="tok-kw">val</span> marker = <span class="tok-str">&quot;&quot;</span><span class="tok-str">&quot;        &lt;meta-data android:name=&quot;</span>lab<span class="tok-prop">.variant</span><span class="tok-str">&quot; android:value=&quot;</span>${variantName<span class="tok-prop">.get</span>()}<span class="tok-str">&quot; /&gt;&quot;</span><span class="tok-str">&quot;&quot;</span></span>
+<span class="line">        outputManifest<span class="tok-prop">.get</span>()<span class="tok-prop">.asFile</span><span class="tok-prop">.writeText</span>(</span>
+<span class="line">            source<span class="tok-prop">.replace</span>(<span class="tok-str">&quot;&lt;/application&gt;&quot;</span>, <span class="tok-str">&quot;$marker\n    &lt;/application&gt;&quot;</span>)</span>
+<span class="line">        )</span>
+<span class="line">    }</span>
+<span class="line">}</span></code></pre>
+            </div>
+
+<h3 data-block="287" id="6-3-onvariants">6.3 除了 onVariants，还有两个回调</h3>
+
+<p data-block="288"><code>AndroidComponentsExtension</code> 提供三个按顺序执行的变体回调：</p>
+
+<ul data-block="289"><li><code>finalizeDsl { }</code>：DSL 已经解析完，但变体还没创建。适合改 DSL 对象，比如批量添加 buildType、改默认值。</li><li><code>beforeVariants { }</code>：变体即将创建，可以决定要不要、改 <code>minSdk</code>、<code>enable</code> 这类会影响任务图的属性。</li><li><code>onVariants { }</code>：变体和产物已经确定，只能改属性、接产物，不能改变体的数量。</li></ul>
+
+<p data-block="290">一个常见的用例是“只给 release 加某个 buildConfig 字段”：</p>
+
+<div data-block="291" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">KOTLIN</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">androidComponents {</span>
+<span class="line">    <span class="tok-fn">onVariants</span>(<span class="tok-fn">selector</span>()<span class="tok-prop">.withBuildType</span>(<span class="tok-str">&quot;release&quot;</span>)) { variant -&gt;</span>
+<span class="line">        variant<span class="tok-prop">.buildConfigFields</span>?<span class="tok-prop">.put</span>(<span class="tok-str">&quot;IS_RELEASE&quot;</span>, <span class="tok-fn">BuildConfigField</span>(<span class="tok-str">&quot;boolean&quot;</span>, <span class="tok-str">&quot;true&quot;</span>, <span class="tok-kw">null</span>))</span>
+<span class="line">    }</span>
+<span class="line">}</span></code></pre>
+            </div>
+
+<p data-block="292"><code>selector()</code> 支持按 name、buildType、flavor 过滤。它在配置阶段执行，不要在这里做耗时操作；它跑在每个变体上，40 个变体就是 40 次。</p>
+
+<p data-block="293"><code>finalizeDsl</code> 适合做“项目级约定”，比如统一 Java 版本：</p>
+
+<div data-block="294" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">KOTLIN</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">androidComponents {</span>
+<span class="line">    finalizeDsl { extension -&gt;</span>
+<span class="line">        extension<span class="tok-prop">.compileOptions</span><span class="tok-prop">.sourceCompatibility</span> = JavaVersion<span class="tok-prop">.VERSION_17</span></span>
+<span class="line">        extension<span class="tok-prop">.compileOptions</span><span class="tok-prop">.targetCompatibility</span> = JavaVersion<span class="tok-prop">.VERSION_17</span></span>
+<span class="line">    }</span>
+<span class="line">}</span></code></pre>
+            </div>
+
+<h3 data-block="295" id="6-4">6.4 验证产物</h3>
+
+<p data-block="296">构建完成后，三处输出可以直接打开看：</p>
+
+<div data-block="297" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">TEXT</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">build/generated/source/buildConfig/free/debug/com/example/app/BuildConfig.java</span>
+<span class="line">build/generated/java/generateFreeDebugVariantStamp/com/example/app/VariantStamp.java</span>
+<span class="line">build/intermediates/merged_manifest/freeDebug/stampFreeDebugManifest/AndroidManifest.xml</span></code></pre>
+            </div>
+
+<p data-block="298">第一处包含 <code>VARIANT_NAME = &quot;freeDebug&quot;</code>；第二处包含 <code>VariantStamp.VARIANT</code>；第三处的 <code>&lt;application&gt;</code> 末尾多了一条 <code>meta-data</code>。三处都对上，说明三个挂载点都真的生效了，而不只是“插件没报错”。</p>
+
+<h3 data-block="299" id="6-5">6.5 让任务可缓存</h3>
+
+<p data-block="300">自定义任务要参与增量构建和 build cache，需要满足几个条件：</p>
+
+<ul data-block="301"><li>所有输入用 <code>@Input</code>、<code>@InputFile</code>、<code>@InputFiles</code> 声明；</li><li>所有输出用 <code>@OutputFile</code>、<code>@OutputDirectory</code> 声明；</li><li>不要在 <code>@TaskAction</code> 里读 <code>project</code>、<code>System.getenv()</code>、当前时间这些 Gradle 看不到的东西；需要的话，用 <code>@Input</code> 显式声明；</li><li>需要跨机器复用时加 <code>@CacheableTask</code>。</li></ul>
+
+<p data-block="302"><code>@CacheableTask</code> 不是越多越好。它要求任务的输出完全由输入决定；如果任务读了网络、随机数或本机路径，缓存会返回错误的结果。示例里的两个任务都是纯函数式的：输入是字符串和文件内容，输出是确定的文件，所以可以安全地加 <code>@CacheableTask</code>。</p>
+
+<p data-block="303">Configuration cache 还有一条额外规则：任务在执行期不能访问 <code>project</code>。上面的任务只用了 <code>Property</code> 和 <code>RegularFileProperty</code>，没有捕获 <code>Project</code>，所以能通过。很多老插件在这里失败，报错是 <code>invocation of &#x27;Task.project&#x27; at execution time is unsupported</code>。</p>
+
+<h3 data-block="304" id="6-6">6.6 测试</h3>
+
+<p data-block="305">Gradle 的 TestKit 可以跑功能测试：</p>
+
+<div data-block="306" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">KOTLIN</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line"><span class="tok-kw">class</span> VariantInventoryPluginTest {</span>
+<span class="line"></span>
+<span class="line">    @get<span class="tok-prop">:Rule</span></span>
+<span class="line">    <span class="tok-kw">val</span> tempDir = <span class="tok-fn">TemporaryFolder</span>()</span>
+<span class="line"></span>
+<span class="line">    @Test</span>
+<span class="line">    <span class="tok-kw">fun</span> <span class="tok-str">`plugin writes build config field`</span>() {</span>
+<span class="line">        <span class="tok-kw">val</span> runner = GradleRunner<span class="tok-prop">.create</span>()</span>
+<span class="line">            <span class="tok-prop">.withProjectDir</span>(tempDir<span class="tok-prop">.root</span>)</span>
+<span class="line">            <span class="tok-prop">.withPluginClasspath</span>()</span>
+<span class="line">            <span class="tok-prop">.withArguments</span>(<span class="tok-str">&quot;:app:assembleFreeDebug&quot;</span>, <span class="tok-str">&quot;--stacktrace&quot;</span>)</span>
+<span class="line"></span>
+<span class="line">        <span class="tok-fn">assertEquals</span>(TaskOutcome<span class="tok-prop">.SUCCESS</span>, runner<span class="tok-prop">.build</span>()<span class="tok-prop">.task</span>(<span class="tok-str">&quot;:app:assembleFreeDebug&quot;</span>)?<span class="tok-prop">.outcome</span>)</span>
+<span class="line">    }</span>
+<span class="line">}</span></code></pre>
+            </div>
+
+<p data-block="307"><code>withPluginClasspath()</code> 依赖 <code>java-gradle-plugin</code> 生成的插件元数据；这也是为什么 <code>build-logic</code> 里要 apply 它。真实项目里还要准备一个最小 Android 工程作为测试夹具，否则 AGP 找不到 SDK。</p>
+
+<h2 data-block="308" id="7">
+              7. 读构建：从哪里下手
+              <a class="anchor" href="#7">链接到此标题</a>
+            </h2>
+
+<p data-block="309">构建慢的时候，先分清慢在配置还是执行，再决定改哪里。示例工程的 profile 数据：</p>
+
+<div data-block="310" class="table-wrap"><table><thead><tr><th>阶段</th><th>耗时</th><th>说明</th></tr></thead><tbody><tr><td>启动 JVM / Gradle</td><td>6.507s</td><td>无 daemon 时的固定开销</td></tr><tr><td>配置</td><td>3.565s</td><td>解析脚本、创建 Variant、注册 Task</td></tr><tr><td>执行</td><td>2.002s</td><td>真正跑任务</td></tr><tr><td>总计</td><td>13.670s</td><td>一次 clean build</td></tr></tbody></table></div>
+
+<p data-block="311">这张表来自一次 <code>--no-daemon --profile</code> 的 clean build，所以启动项占了 6.5 秒；用 daemon 时这一项会小很多，配置与执行的比例基本不变。</p>
+
+<p data-block="312">在这个最小工程里，配置比执行还慢。真实项目里配置阶段的绝对耗时更大，只是被更长的执行时间盖住了。打开 configuration cache 之后，第二次构建直接复用任务图，整次调用降到 1 秒左右，日志里会多一行 <code>Configuration cache entry reused.</code>。</p>
+
+<figure data-block="313" class="prose-figure"><img src="/images/android-gradle-plugin/10-diagnose.webp" alt="构建慢，先分清慢在哪一段" loading="lazy" /></figure>
+
+<blockquote data-block="314"><p>左边是 profile 的四段耗时；右边是六个常用命令；底部是六条常见报错的第一现场。</p></blockquote>
+
+<h3 data-block="315" id="section-44">六个命令</h3>
+
+<div data-block="316" class="table-wrap"><table><thead><tr><th>命令</th><th>用途</th><th>什么时候用</th></tr></thead><tbody><tr><td><code>--dry-run</code></td><td>只打印任务图，不执行</td><td>确认 AGP 到底排了哪些任务</td></tr><tr><td><code>--profile</code></td><td>生成 HTML 报告到 <code>build/reports/profile/</code></td><td>看启动 / 配置 / 执行各花多久</td></tr><tr><td><code>--scan</code></td><td>上传 Build Scan</td><td>任务、依赖、缓存命中一起看</td></tr><tr><td><code>buildEnvironment</code></td><td>打印插件与构建脚本 classpath</td><td>确认 AGP 是从哪来的</td></tr><tr><td><code>dependencyInsight</code></td><td>解释某个依赖为什么是这个版本</td><td>冲突、约束、传递依赖</td></tr><tr><td><code>--info</code> / <code>--stacktrace</code></td><td>打开工具命令行与完整堆栈</td><td>AAPT2、R8、Kotlin 的真实参数</td></tr></tbody></table></div>
+
+<p data-block="317"><code>--profile</code> 给的是阶段级时间；<code>--scan</code> 给的是任务级时间线。两者不能互相替代。排查“为什么这个任务每次都跑”，<code>--scan</code> 更直接；排查“为什么配置要 20 秒”，<code>--profile</code> 的 Configuration 表更直接。</p>
+
+<h3 data-block="318" id="section-45">一段排查顺序</h3>
+
+<p data-block="319">遇到“构建变慢了”，我会按这个顺序走：</p>
+
+<ol data-block="320"><li><code>--profile</code> 看阶段比例。配置占比高，先查脚本和插件；执行占比高，先查任务。</li><li>打开 <code>--scan</code>，看任务时间线。找出最慢的 10 个任务，确认它们是必须的，还是被某个依赖误触发的。</li><li>看 <code>FROM-CACHE</code> 和 <code>UP-TO-DATE</code> 的比例。比例低，说明输入不稳定或缓存没命中。</li><li>如果某个任务每次都跑，看它的输入注解；常见原因是读了时间戳、环境变量、绝对路径。</li><li>如果配置阶段慢，打开 configuration cache，能复用就复用；不能复用，看报错里提到的插件。</li><li>最后才考虑改构建脚本。多数“构建优化”的收益在依赖治理和模块划分，不在脚本里的几行 <code>doLast</code>。</li></ol>
+
+<h3 data-block="321" id="section-46">常见报错</h3>
+
+<div data-block="322" class="table-wrap"><table><thead><tr><th>报错</th><th>第一现场</th><th>处理</th></tr></thead><tbody><tr><td><code>Namespace not specified</code></td><td><code>android { namespace }</code></td><td>AGP 8.0 起必填，写在模块脚本里</td></tr><tr><td><code>Plugin [id: &#x27;com.android.application&#x27;] was not found</code></td><td><code>pluginManagement.repositories</code></td><td>补 <code>google()</code>，核对版本</td></tr><tr><td><code>Manifest merger failed</code></td><td>合并后的清单</td><td><code>tools:replace</code> / <code>tools:selector</code></td></tr><tr><td><code>Duplicate class ... found in modules</code></td><td><code>:app:dependencies</code></td><td>找重复来源，<code>exclude</code> 或统一版本</td></tr><tr><td><code>Configuration cache problems</code></td><td>任务执行期访问 <code>project</code></td><td>改成 <code>Property</code> / <code>Provider</code></td></tr><tr><td><code>Unsupported class file major version</code></td><td>Gradle 的 JVM</td><td>AGP 9 要求 JDK 17</td></tr></tbody></table></div>
+
+<p data-block="323">还有一类报错不在表里：<code>AAPT2 error</code>。它通常只给一行“资源编译失败”，真正的信息在前面或后面的 <code>--info</code> 日志里。打开 <code>--info</code>，找到 AGP 调 <code>aapt2</code> 的那条命令行，手动跑一遍，错误会清楚得多。</p>
+
+<h3 data-block="324" id="section-47">配置缓存为什么难</h3>
+
+<p data-block="325">Build cache 和 configuration cache 经常被混为一谈，但它们缓存的不是同一层东西：</p>
+
+<div data-block="326" class="table-wrap"><table><thead><tr><th></th><th>Build cache</th><th>Configuration cache</th></tr></thead><tbody><tr><td>缓存内容</td><td>任务的输出</td><td>任务图 + 解析后的输入</td></tr><tr><td>粒度</td><td>单个任务</td><td>整次构建</td></tr><tr><td>命中后</td><td>跳过这个任务的执行</td><td>跳过整个配置阶段</td></tr><tr><td>失效条件</td><td>任务输入变化</td><td>构建脚本、插件、输入变化</td></tr><tr><td>跨机器</td><td>可以，配合远端缓存</td><td>一般只在本机复用</td></tr></tbody></table></div>
+
+<p data-block="327">一个典型的组合是：第一次构建配置 + 执行，第二次构建命中 configuration cache（不配置），再按 task 输入决定哪些任务命中 build cache。两者都命中时，才会出现“几秒钟完成一次构建”。</p>
+
+<p data-block="328">具体来说，configuration cache 会把任务图和解析后的输入序列化到磁盘，下次直接复用。代价是对构建脚本的要求很严：</p>
+
+<ul data-block="329"><li>不要在配置阶段直接读环境变量、系统属性、文件内容；用 <code>providers</code> 显式声明，或挪到任务里；</li><li>不要在任务执行期访问 <code>project</code>；</li><li>尽量不用 <code>afterEvaluate</code> 做“晚点再决定”的配置；</li><li>不要在配置阶段创建线程、读网络。</li></ul>
+
+<p data-block="330">AGP 9 本身已经支持 configuration cache，但第三方插件不一定。日志里的 <code>Configuration cache problems</code> 会列出具体是哪个插件、哪个任务，按提示改，通常比关掉配置缓存更划算。</p>
+
+<h2 data-block="331" id="8">
+              8. 版本、兼容与升级
+              <a class="anchor" href="#8">链接到此标题</a>
+            </h2>
+
+<p data-block="332">AGP 的版本不是孤立数字，它同时约束 Gradle、JDK、Build Tools、Kotlin Gradle Plugin 和 compileSdk。官方兼容表按 AGP 版本给最小值，下面是从各版本 release notes 里整理的关键行：</p>
+
+<div data-block="333" class="table-wrap"><table><thead><tr><th>AGP</th><th>Gradle</th><th>JDK</th><th>Build Tools</th><th>max API</th><th>KGP</th></tr></thead><tbody><tr><td>1.0（2014-12）</td><td>2.2.1</td><td>—</td><td>21.1.1</td><td>—</td><td>—</td></tr><tr><td>3.0（2017-10）</td><td>4.1</td><td>—</td><td>26.0.2</td><td>—</td><td>—</td></tr><tr><td>7.0（2021-07）</td><td>7.0.2</td><td>11</td><td>30.0.2</td><td>31</td><td>—</td></tr><tr><td>8.0（2023-04）</td><td>8.0</td><td>17</td><td>30.0.3</td><td>33</td><td>—</td></tr><tr><td>8.13（2025）</td><td>8.13</td><td>17</td><td>35.0.0</td><td>36.1</td><td>—</td></tr><tr><td>9.0（2026-01）</td><td>9.1.0</td><td>17</td><td>36.0.0</td><td>36.1</td><td>2.2.10</td></tr><tr><td>9.5（2026-10）</td><td>9.6.0</td><td>17</td><td>36.0.0</td><td>37</td><td>2.2.10</td></tr></tbody></table></div>
+
+<p data-block="334">空白不是“不支持”，而是本文没有逐项核对；以官方兼容表为准。9.5 这一行是示例工程实际使用的组合，Build Tools 36.0.0、compileSdk 36、JDK 17.0.21。</p>
+
+<figure data-block="335" class="prose-figure"><img src="/images/android-gradle-plugin/11-versions.webp" alt="版本不是数字，是一组约束" loading="lazy" /></figure>
+
+<blockquote data-block="336"><p>左边是 AGP 与 Gradle、JDK、Build Tools 的约束；右边是 AGP 9.0 改掉的默认值。</p></blockquote>
+
+<h3 data-block="337" id="section-49">升级顺序</h3>
+
+<ol data-block="338"><li>先升 Gradle wrapper。AGP 会检查最低 Gradle 版本，版本不够时错误信息很明确。</li><li>再升 AGP。用 Android Studio 的 AGP Upgrade Assistant，它会同时改 DSL、依赖和 Gradle 版本。</li><li>再升 KGP / KSP。AGP 9 自带 KGP 2.2.10；要更高版本，在顶层 <code>buildscript</code> 里显式声明。</li><li>最后处理 DSL 与插件 API 的弃用警告。<code>--warning-mode all</code> 会列出所有弃用点。</li></ol>
+
+<p data-block="339">AGP 9 提供了两个临时逃生门：</p>
+
+<div data-block="340" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">PROPERTIES</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line"># 旧 DSL / 旧 Variant API</span>
+<span class="line">android.newDsl=false</span>
+<span class="line"></span>
+<span class="line"># 关闭内置 Kotlin</span>
+<span class="line">android.builtInKotlin=false</span></code></pre>
+            </div>
+
+<p data-block="341">它们会在 AGP 10 被移除。用它们的目的应该是“先升上去，再逐个模块修”，而不是长期保留。AGP 9.4 起还支持按模块 opt-out（<code>android.newDsl.optOut=:lib</code>），适合多模块项目分批迁移。</p>
+
+<h3 data-block="342" id="kotlin">Kotlin 的三个版本</h3>
+
+<p data-block="343">升级时容易把三个 Kotlin 版本混在一起：</p>
+
+<ul data-block="344"><li>Gradle 内嵌的 Kotlin：9.9.3 自带 2.4.21，用于编译 <code>.gradle.kts</code>；</li><li>KGP：AGP 9.5.3 运行时依赖 2.2.10，用于编译 app 代码；</li><li>KSP：AGP 9.5.3 依赖 <code>2.2.10-2.0.2</code>，需要和 KGP 对齐。</li></ul>
+
+<p data-block="345">报错里的 “Kotlin version” 指的是哪一个，决定了你要改哪个版本。改 <code>kotlin(&quot;android&quot;)</code> 的版本不会影响 Gradle 脚本；改 Gradle 版本也不会自动改 KGP。</p>
+
+<h3 data-block="346" id="compilesdk-targetsdk-minsdk">compileSdk、targetSdk、minSdk</h3>
+
+<p data-block="347">这三个值经常被混用：</p>
+
+<ul data-block="348"><li><code>compileSdk</code> 决定编译时能看到哪些 API，影响 <code>android.jar</code> 的版本；</li><li><code>targetSdk</code> 决定运行时的行为兼容级别，影响系统对你的应用的“新特性默认值”；</li><li><code>minSdk</code> 决定最低支持的设备，影响 dex 形态、签名方案、desugaring。</li></ul>
+
+<p data-block="349">AGP 9.0 把 <code>targetSdk</code> 的默认值改成了跟随 <code>compileSdk</code>（<code>android.sdk.defaultTargetSdkToCompileSdkIfUnset</code>），以前是跟随 <code>minSdk</code>。这个改动会让“忘了写 targetSdk”的项目在升级后行为变化，最好显式写死。</p>
+
+<h3 data-block="350" id="jdk-toolchain">JDK 与 toolchain</h3>
+
+<p data-block="351">AGP 9 要求 JDK 17 运行 Gradle。注意这是“运行 Gradle 的 JDK”，不是“编译 Java 源码的版本”。源码的 Java 版本由 <code>compileOptions</code> 和 <code>kotlinOptions</code> 决定，可以低于 17。用 toolchain 可以把两者分开：</p>
+
+<div data-block="352" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">KOTLIN</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">java {</span>
+<span class="line">    toolchain {</span>
+<span class="line">        languageVersion = JavaLanguageVersion<span class="tok-prop">.of</span>(<span class="tok-num">17</span>)</span>
+<span class="line">    }</span>
+<span class="line">}</span></code></pre>
+            </div>
+
+<p data-block="353">这样 Gradle 会找一个 17 的 JDK 来编译，而不依赖启动 Gradle 的那个 JDK。多 JDK 环境下，这比设 <code>JAVA_HOME</code> 稳。</p>
+
+<p data-block="354">JDK 不匹配的报错通常不直接写“JDK 不对”。常见的有：</p>
+
+<div data-block="355" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">TEXT</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">Unsupported class file major version 61</span>
+<span class="line">Could not determine java version from &#x27;17.0.21&#x27;</span></code></pre>
+            </div>
+
+<p data-block="356">第一条里的 61 是 Java 17 的 class 文件版本；看到它，先确认 Gradle 跑在哪个 JDK 上，而不是去改 <code>compileOptions</code>。第二条通常来自一个只认旧版本号的工具（比如旧版 Gradle 或旧版 Android Studio 的 JDK 探测），升级工具比改项目快。</p>
+
+<h2 data-block="357" id="9">
+              9. 尾声：构建系统也是产品的一部分
+              <a class="anchor" href="#9">链接到此标题</a>
+            </h2>
+
+<p data-block="358">构建时间、APK 体积、安装包结构，最终都会变成用户体验的一部分：下载要多久、安装占多少空间、冷启动能不能在 400 毫秒内出首帧。AGP 不直接决定这些，但它决定了这些东西是怎么被生产出来的。</p>
+
+<p data-block="359">理解 AGP 的收益不在于背出 46 个任务名，而在于：</p>
+
+<ul data-block="360"><li>构建报错时，知道先看 Gradle 还是 AGP；</li><li>构建变慢时，知道先看配置还是执行；</li><li>写插件时，知道该挂在 <code>onVariants</code>、<code>sources</code> 还是 <code>artifacts</code>；</li><li>升级版本时，知道哪些默认值变了、哪些 API 要被删。</li></ul>
+
+<p data-block="361">AGP 的边界也很清楚：它不替你决定模块怎么分、依赖怎么治理、CI 缓存怎么配。它只负责把 Android 的构建语义翻译成一张可缓存、可增量的任务图。剩下的，仍然是工程决策。</p>
+
+<p data-block="362">如果把构建当成产品的一部分，它也需要指标：干净构建多长时间、增量构建多长时间、缓存命中率多少、APK 多大、entry 多少个、release 的 mapping 有没有归档。没有这些数字，“构建优化”只能靠感觉；有了这些数字，AGP 的任务图和缓存机制才有地方落地。</p>
+
+<p data-block="363">这篇博客没有覆盖 NDK、Compose、KMP、动态特性的完整链路；AAB 也只讲了它和 APK 的分叉。它们各自都能再写一篇。但六段管线的骨架是同一套：清单、资源、代码、Dex、打包、优化；变体和任务的命名规则也是同一套。把这套骨架记住，剩下的部分可以按需展开。</p>
+
+<h2 data-block="364" id="section-54">
+              附：版本速查
+              <a class="anchor" href="#section-54">链接到此标题</a>
+            </h2>
+
+<div data-block="365" class="table-wrap"><table><thead><tr><th>组件</th><th>示例工程版本</th><th>备注</th></tr></thead><tbody><tr><td>AGP</td><td>9.5.3</td><td><code>com.android.tools.build:gradle</code></td></tr><tr><td>Gradle</td><td>9.9.3</td><td>AGP 9.5 最低要求 9.6.0</td></tr><tr><td>JDK</td><td>17.0.21</td><td>AGP 9 最低要求 17</td></tr><tr><td>Build Tools</td><td>36.0.0</td><td>AGP 9.5 最低要求 36.0.0</td></tr><tr><td>compileSdk</td><td>36</td><td>max API 37</td></tr><tr><td>minSdk</td><td>24</td><td>v1 签名非必需</td></tr><tr><td>KGP</td><td>2.2.10</td><td>AGP 9.5 运行时依赖</td></tr><tr><td>R8</td><td>9.5.29</td><td>来自 mapping.txt 的 compiler_version</td></tr></tbody></table></div>
+
+<h2 data-block="366" id="section-55">
+              附：命令速查
+              <a class="anchor" href="#section-55">链接到此标题</a>
+            </h2>
+
+<div data-block="367" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">BASH</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line"><span class="tok-com"># 看任务图</span></span>
+<span class="line">./gradlew <span class="tok-prop">:app</span><span class="tok-prop">:assembleFreeDebug</span> --dry-run</span>
+<span class="line"></span>
+<span class="line"><span class="tok-com"># 看阶段耗时</span></span>
+<span class="line">./gradlew <span class="tok-prop">:app</span><span class="tok-prop">:assembleFreeDebug</span> --profile</span>
+<span class="line"></span>
+<span class="line"><span class="tok-com"># 看某个变体的依赖</span></span>
+<span class="line">./gradlew <span class="tok-prop">:app</span><span class="tok-prop">:dependencies</span> --configuration paidReleaseRuntimeClasspath</span>
+<span class="line"></span>
+<span class="line"><span class="tok-com"># 看某个依赖为什么是这个版本</span></span>
+<span class="line">./gradlew <span class="tok-prop">:app</span><span class="tok-prop">:dependencyInsight</span> --dependency kotlin-stdlib \</span>
+<span class="line">  --configuration paidReleaseRuntimeClasspath</span>
+<span class="line"></span>
+<span class="line"><span class="tok-com"># 看插件与构建脚本 classpath</span></span>
+<span class="line">./gradlew buildEnvironment</span>
+<span class="line"></span>
+<span class="line"><span class="tok-com"># 打开配置缓存</span></span>
+<span class="line"><span class="tok-com"># gradle.properties: org.gradle.configuration-cache=true</span></span>
+<span class="line">./gradlew <span class="tok-prop">:app</span><span class="tok-prop">:assembleFreeDebug</span></span>
+<span class="line"></span>
+<span class="line"><span class="tok-com"># 强制重跑（排除缓存干扰）</span></span>
+<span class="line">./gradlew <span class="tok-prop">:app</span><span class="tok-prop">:assembleFreeDebug</span> --rerun-tasks --no-build-cache</span></code></pre>
+            </div>
+
+<h2 data-block="368" id="section-56">
+              参考资料
+              <a class="anchor" href="#section-56">链接到此标题</a>
+            </h2>
+
+<ul data-block="369"><li><a href="https://developer.android.com/build/releases/agp-9-5-0-release-notes">Android Gradle plugin 9.5 release notes</a></li><li><a href="https://developer.android.com/build/releases/agp-9-0-0-release-notes">Android Gradle plugin 9.0 release notes</a></li><li><a href="https://developer.android.com/build/releases/agp-8-0-0-release-notes">Android Gradle plugin 8.0 release notes</a></li><li><a href="https://developer.android.com/build/releases/agp-7-0-0-release-notes">Android Gradle plugin 7.0 release notes</a></li><li><a href="https://developer.android.com/build/releases/agp-3-0-0-release-notes">Android Gradle plugin 3.0 release notes</a></li><li><a href="https://developer.android.com/build/releases/agp-1-5-0-release-notes">Android Gradle plugin 1.5 release notes</a></li><li><a href="https://developer.android.com/build/extend-agp">Extend the Android Gradle plugin</a></li><li><a href="https://developer.android.com/studio/releases/gradle-plugin-api-updates">AGP API updates（Transform API 移除与替代）</a></li><li><a href="https://developer.android.com/build/releases/gradle-plugin-roadmap">AGP DSL/API migration roadmap</a></li><li><a href="https://developer.android.com/studio/build/build-variants">Configure build variants</a></li><li><a href="https://developer.android.com/studio/build/manage-manifests">Merge multiple manifest files</a></li><li><a href="https://developer.android.com/tools/aapt2">AAPT2</a></li><li><a href="https://developer.android.com/tools/d8">D8</a></li><li><a href="https://developer.android.com/build/shrink-code">Shrink, obfuscate, and optimize your app</a></li><li><a href="https://docs.gradle.org/current/userguide/build_lifecycle.html">Gradle：Build Lifecycle</a></li><li><a href="https://docs.gradle.org/current/userguide/plugins.html">Gradle：Plugins</a></li><li><a href="https://docs.gradle.org/current/userguide/configuration_cache.html">Gradle：Configuration Cache</a></li><li><a href="https://docs.gradle.org/current/userguide/incremental_build.html">Gradle：Incremental Build</a></li><li><a href="https://dl.google.com/dl/android/maven2/com/android/tools/build/gradle/9.5.3/gradle-9.5.3.pom">Google Maven：AGP 9.5.3 POM</a></li><li><a href="https://dl.google.com/dl/android/maven2/com/android/application/com.android.application.gradle.plugin/9.5.3/com.android.application.gradle.plugin-9.5.3.pom">Google Maven：com.android.application marker POM</a></li></ul>
+
+            <div class="post-end">
+              <span class="avatar" aria-hidden="true">🌤️</span>
+              <span>版本口径为 AGP 9.5.3、Gradle 9.9.3、JDK 17、Build Tools 36.0.0，示例工程在 Windows 11 上实测。</span>
+            </div>
+          </article>
+        </div>
+
+        <aside class="post-aside">
+          <nav class="toc" aria-label="本页目录">
+            <h4>本页目录</h4>
+            <ol>
+              <li><a href="#1-gradle">1. 先把它放回 Gradle 里</a></li><li><a href="#2-assembledebug">2. 一次 assembleDebug 展开成什么</a></li><li><a href="#3-android">3. 变体：Android 构建的核心抽象</a></li><li><a href="#4">4. 六段管线</a></li><li><a href="#5-api">5. API 为什么长这样</a></li><li><a href="#6-agp">6. 写一个 AGP 插件</a></li><li><a href="#7">7. 读构建：从哪里下手</a></li><li><a href="#8">8. 版本、兼容与升级</a></li><li><a href="#9">9. 尾声：构建系统也是产品的一部分</a></li><li><a href="#section-54">附：版本速查</a></li><li><a href="#section-55">附：命令速查</a></li><li><a href="#section-56">参考资料</a></li>
+            </ol>
+          </nav>
+        </aside>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <svg class="footer__cloud" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 60V38 a100 38 0 0 1 200 0 a100 38 0 0 1 200 0 a100 38 0 0 1 200 0 a100 38 0 0 1 200 0 a100 38 0 0 1 200 0 a100 38 0 0 1 200 0V60Z" fill="currentColor" />
+      </svg>
+      <div class="shell">
+        <div class="footer__bar">
+          <p class="footer__copy">© 2026 潦草地</p>
+          <nav class="footer__nav" aria-label="页脚导航">
+            <a href="/archive">文章</a>
+            <a href="/categories">分类</a>
+            <a href="/#about">关于</a>
+            <a href="/rss.xml">RSS</a>
+          </nav>
+          <p class="footer__sign">奇文共欣赏，疑义相与析</p>
+        </div>
+      </div>
+    </footer>
+
+    <script>
+      (function () {
+        var themeBtn = document.querySelector("[data-theme-toggle]");
+        function syncTheme() {
+          if (!themeBtn) return;
+          var dark = document.documentElement.dataset.theme === "dark";
+          themeBtn.setAttribute("aria-label", dark ? "切换到亮色" : "切换到暗色");
+        }
+        if (themeBtn) {
+          syncTheme();
+          themeBtn.addEventListener("click", function () {
+            var root = document.documentElement;
+            var next = root.dataset.theme === "dark" ? "light" : "dark";
+            // 只在切换的这一瞬间打开颜色过渡，避免影响平时的悬停
+            root.classList.add("is-swapping");
+            window.setTimeout(function () {
+              root.classList.remove("is-swapping");
+            }, 620);
+            root.dataset.theme = next;
+            try {
+              localStorage.setItem("lc-theme", next);
+            } catch (e) {}
+            syncTheme();
+          });
+        }
+
+        var header = document.querySelector("[data-header]");
+        function onScroll() {
+          header.classList.toggle("is-solid", window.scrollY > 24);
+        }
+        window.addEventListener("scroll", onScroll, { passive: true });
+        onScroll();
+
+        // 演示：行宽
+        var demo = document.querySelector("[data-demo]");
+        if (demo) {
+          var stage = demo.querySelector("[data-stage]");
+          var input = demo.querySelector("[data-in]");
+          var out = demo.querySelector("[data-out]");
+          var apply = function () {
+            var n = Number(input.value);
+            stage.style.maxWidth = n + "em";
+            out.textContent = n;
+          };
+          input.addEventListener("input", apply);
+          apply();
+        }
+
+        // 复制
+        document.querySelectorAll("[data-copy]").forEach(function (btn) {
+          var code = btn.closest(".code").querySelector("code");
+          btn.addEventListener("click", function () {
+            var text = code.innerText;
+            var done = function () {
+              btn.textContent = "已复制";
+              setTimeout(function () {
+                btn.textContent = "复制到剪贴板";
+              }, 1500);
+            };
+            if (navigator.clipboard) {
+              navigator.clipboard.writeText(text).then(done, done);
+            } else {
+              done();
+            }
+          });
+        });
+
+        // 目录高亮
+        var links = document.querySelectorAll(".toc a");
+        function spy() {
+          var y = window.scrollY + 160;
+          var current = null;
+          links.forEach(function (a) {
+            var el = document.getElementById(a.getAttribute("href").slice(1));
+            if (el && el.getBoundingClientRect().top + window.scrollY <= y) {
+              current = a;
+            }
+          });
+          links.forEach(function (a) {
+            a.classList.toggle("is-active", a === current);
+          });
+        }
+        window.addEventListener("scroll", spy, { passive: true });
+        spy();
+      })();
+    </script>
+    <script>
+      // 目录高亮：跟随滚动标出当前小节
+      (function () {
+        var links = Array.prototype.slice.call(
+          document.querySelectorAll(".post-aside .toc a")
+        );
+        if (!links.length || !("IntersectionObserver" in window)) return;
+        var byId = {};
+        links.forEach(function (a) {
+          byId[a.getAttribute("href").slice(1)] = a;
+        });
+        var current = null;
+        var obs = new IntersectionObserver(
+          function (entries) {
+            entries.forEach(function (e) {
+              if (!e.isIntersecting) return;
+              var a = byId[e.target.id];
+              if (!a || a === current) return;
+              if (current) current.classList.remove("is-active");
+              a.classList.add("is-active");
+              current = a;
+            });
+          },
+          { rootMargin: "-15% 0px -70% 0px", threshold: 0 }
+        );
+        document.querySelectorAll(".prose h2[id]").forEach(function (h) {
+          obs.observe(h);
+        });
+      })();
+    </script>
+      <script src="/search.js?v=27b032ce" defer></script>
+    <script src="/underline.js?v=f7ae6ff3" defer></script>
+    <script src="/lightbox.js?v=024c90e7" defer></script>
+    <script src="/notes.js?v=6e3335ab" defer></script>
+  </body>
+</html>

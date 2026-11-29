@@ -67,7 +67,7 @@
 
   function load() {
     if (data || loading) return;
-    loading = fetch("/search.json?v=7fd7bfcb")
+    loading = fetch("/search.json?v=cadea904")
       .then(function (r) { return r.json(); })
       .then(function (rows) {
         data = rows;
@@ -83,7 +83,7 @@
   // 正文索引大（约 400KB），不阻塞首屏：先出元信息结果，到了再补一版
   function loadBody() {
     if (body) return;
-    fetch("/search-body.json?v=37911620")
+    fetch("/search-body.json?v=6e436ce5")
       .then(function (r) { return r.json(); })
       .then(function (rows) {
         body = rows;
