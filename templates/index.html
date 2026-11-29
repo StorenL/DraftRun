@@ -308,7 +308,7 @@
 
         svg.animate(
           [{ transform: REST }, { transform: STRETCHED }],
-          { duration: 300, easing: SPRING, fill: "forwards" }
+          { duration: 420, easing: SPRING, fill: "forwards" }
         );
 
         // 在拉伸还没收敛时就开始回弹：读当时的真实变换作为起点，
@@ -317,12 +317,12 @@
           var now = getComputedStyle(svg).transform;
           var back = svg.animate(
             [{ transform: now === "none" ? REST : now }, { transform: REST }],
-            { duration: 420, easing: SPRING, fill: "forwards" }
+            { duration: 560, easing: SPRING, fill: "forwards" }
           );
           back.finished
             .then(function () { clear(svg); })
             .catch(function () {});
-        }, 170);
+        }, 240);
       }
 
       Array.prototype.forEach.call(

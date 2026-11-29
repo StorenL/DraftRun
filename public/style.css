@@ -506,7 +506,8 @@ a {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 16px 10px 16px 24px;
+  /* 去掉方块之后右侧只剩 10px，显得挤，补到 20px */
+  padding: 16px 20px 16px 24px;
   border-radius: 6px;
   background: var(--doodle-ink);
   color: var(--doodle-paper);
@@ -519,18 +520,17 @@ a {
 
   text-decoration: none;
 }
+/* 只留箭头，不要方块底色 */
 .promo__btn span {
   display: grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
-  background: rgba(255, 255, 255, 0.16);
-  transition: transform 0.35s var(--ease);
+  width: 24px;
+  height: 24px;
+  background: none;
 }
-:root[data-theme="dark"] .promo__btn span {
-  background: rgba(0, 0, 0, 0.18);
+.promo__btn span svg {
+  display: block;
 }
-/* 方块保持不动，动画交给里面的箭头 */
 
 /* 右侧涂鸦：比列宽，往左上方溢出去 */
 .hero__art {
@@ -928,27 +928,30 @@ a {
 .sub__btn:hover svg {
   transform: translateX(3px);
 }
-/* 箭头自己在悬停时向右抖一下，容器不动 */
-@keyframes arrow-nudge {
+/* 与 Popular Content 同一套：横向拉伸、纵向压扁，再弹回 */
+@keyframes arrow-stretch {
   0% {
-    transform: translateX(0);
+    transform: scale(1, 1);
   }
-  28% {
-    transform: translateX(4px);
+  30% {
+    transform: scale(1.3, 0.72);
   }
-  50% {
-    transform: translateX(1px);
-  }
-  72% {
-    transform: translateX(3px);
+  52% {
+    transform: scale(1.18, 0.84);
   }
   100% {
-    transform: translateX(0);
+    transform: scale(1, 1);
   }
 }
 .promo__btn:hover svg,
 .showmore:hover svg {
-  animation: arrow-nudge 0.55s var(--ease-out);
+  transform-origin: 22% 50%;
+  animation: arrow-stretch 0.78s var(--ease-out);
+}
+/* 拉伸时描边不变粗，和 Popular Content 的 non-scaling-stroke 一致 */
+.promo__btn svg path,
+.showmore svg path {
+  vector-effect: non-scaling-stroke;
 }
 .footer__social a svg {
   transition: transform 0.3s var(--ease);

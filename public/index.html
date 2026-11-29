@@ -30,7 +30,7 @@
     <meta property="og:url" content="https://draft.run/" />
     <meta property="og:locale" content="zh_CN" />
     <meta name="twitter:card" content="summary" />
-    <link rel="alternate" type="application/rss+xml" title="潦草地" href="https://draft.run/rss.xml" />    <link rel="stylesheet" href="/style.css?v=d3033b8b" />
+    <link rel="alternate" type="application/rss+xml" title="潦草地" href="https://draft.run/rss.xml" />    <link rel="stylesheet" href="/style.css?v=5a67fc9f" />
   </head>
 
   <body>
@@ -429,7 +429,7 @@
 
         svg.animate(
           [{ transform: REST }, { transform: STRETCHED }],
-          { duration: 300, easing: SPRING, fill: "forwards" }
+          { duration: 420, easing: SPRING, fill: "forwards" }
         );
 
         // 在拉伸还没收敛时就开始回弹：读当时的真实变换作为起点，
@@ -438,12 +438,12 @@
           var now = getComputedStyle(svg).transform;
           var back = svg.animate(
             [{ transform: now === "none" ? REST : now }, { transform: REST }],
-            { duration: 420, easing: SPRING, fill: "forwards" }
+            { duration: 560, easing: SPRING, fill: "forwards" }
           );
           back.finished
             .then(function () { clear(svg); })
             .catch(function () {});
-        }, 170);
+        }, 240);
       }
 
       Array.prototype.forEach.call(
