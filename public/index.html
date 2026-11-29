@@ -118,7 +118,7 @@
               <p>
                 大多会是 Android，偶尔也写点别的。希望它能见证自己的成长。 🌱
               </p>
-              <a class="promo__btn" href="/posts/android-pluginization">
+              <a class="promo__btn" href="/posts/android-clean-architecture">
                 最近一篇
                 <span aria-hidden="true">
                   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
@@ -185,6 +185,20 @@
           <div id="writing">
             <h2 class="label">Articles and tutorials</h2>
 
+            <article class="post-item">
+              <h3><a href="/posts/android-clean-architecture">从圆圈到分层：Android 官方仓库里的 Clean Architecture</a></h3>
+              <p class="post-item__sub">官方文档、示例仓库与那场争论</p>
+              <p class="post-item__excerpt">2024 年 nowinandroid 的讨论区为一个依赖方向争了十几轮，官方最后把立场压成两句话：domain 层是可选的，而且它依赖 data 层。文中对着官方文档、示例仓库和模块图，把这件事从头理一遍。</p>
+              <a class="readmore" href="/posts/android-clean-architecture">
+                Read more
+                <span class="trail" aria-hidden="true">
+                  <svg class="trail__lead" viewBox="0 0 24 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9h14M11 3l6 6-6 6"/></svg>
+                  <svg class="trail__ghost" viewBox="0 0 11 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l5.5 6L3 15"/></svg>
+                  <svg class="trail__ghost" viewBox="0 0 11 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l5.5 6L3 15"/></svg>
+                  <svg class="trail__ghost" viewBox="0 0 11 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l5.5 6L3 15"/></svg>
+                </span>
+              </a>
+            </article>
             <article class="post-item">
               <h3><a href="/posts/android-pluginization">同一个进程，两个 APK：Android 插件化技术全景</a></h3>
               <p class="post-item__sub">ClassLoader、资源与组件代理</p>
@@ -255,23 +269,9 @@
                 </span>
               </a>
             </article>
-            <article class="post-item">
-              <h3><a href="/posts/android-temp-root">一次开机内的 root：Android 临时 Root 的技术链路</a></h3>
-              <p class="post-item__sub">不依赖 Bootloader 解锁的内核态提权</p>
-              <p class="post-item__excerpt">设备没解 BL，su 也能用。这类临时 root 不动启动链，而是在已经跑起来的系统里改内核，再把 KernelSU 装进去。文中按权限原语、任意读写、内核加载三段拆开。</p>
-              <a class="readmore" href="/posts/android-temp-root">
-                Read more
-                <span class="trail" aria-hidden="true">
-                  <svg class="trail__lead" viewBox="0 0 24 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9h14M11 3l6 6-6 6"/></svg>
-                  <svg class="trail__ghost" viewBox="0 0 11 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l5.5 6L3 15"/></svg>
-                  <svg class="trail__ghost" viewBox="0 0 11 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l5.5 6L3 15"/></svg>
-                  <svg class="trail__ghost" viewBox="0 0 11 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l5.5 6L3 15"/></svg>
-                </span>
-              </a>
-            </article>
             <div class="showmore-wrap">
               <a class="showmore" href="/archive">
-                全部 10 篇
+                全部 11 篇
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M5 12h13M12.5 5.5 19 12l-6.5 6.5" />
                 </svg>
@@ -290,6 +290,12 @@
             <section>
               <h2 class="label">Popular content</h2>
               <ul class="popular"><li>
+                  <a href="/posts/android-clean-architecture">
+                    <span class="arrow-grow" aria-hidden="true"><svg viewBox="0 0 22 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line class="shaft" x1="1" y1="9" x2="13" y2="9" vector-effect="non-scaling-stroke" /><path class="head" d="M7.5 3L15 9l-7.5 6" /></svg></span>
+                    <span>从圆圈到分层：Android 官方仓库里的 Clean Architecture</span>
+                  </a>
+                </li>
+                <li>
                   <a href="/posts/android-pluginization">
                     <span class="arrow-grow" aria-hidden="true"><svg viewBox="0 0 22 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line class="shaft" x1="1" y1="9" x2="13" y2="9" vector-effect="non-scaling-stroke" /><path class="head" d="M7.5 3L15 9l-7.5 6" /></svg></span>
                     <span>同一个进程，两个 APK：Android 插件化技术全景</span>
@@ -311,12 +317,6 @@
                   <a href="/posts/super-agent-architecture">
                     <span class="arrow-grow" aria-hidden="true"><svg viewBox="0 0 22 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line class="shaft" x1="1" y1="9" x2="13" y2="9" vector-effect="non-scaling-stroke" /><path class="head" d="M7.5 3L15 9l-7.5 6" /></svg></span>
                     <span>从会话到常驻：DeepSeek Super-agent 架构拆解</span>
-                  </a>
-                </li>
-                <li>
-                  <a href="/posts/android-custom-widgets">
-                    <span class="arrow-grow" aria-hidden="true"><svg viewBox="0 0 22 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line class="shaft" x1="1" y1="9" x2="13" y2="9" vector-effect="non-scaling-stroke" /><path class="head" d="M7.5 3L15 9l-7.5 6" /></svg></span>
-                    <span>从 onMeasure 到 MeasurePolicy：Android 自定义控件的两条路</span>
                   </a>
                 </li></ul>
             </section>

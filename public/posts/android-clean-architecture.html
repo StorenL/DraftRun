@@ -1,0 +1,1003 @@
+<!doctype html>
+<html lang="zh-CN" data-slug="android-clean-architecture">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>从圆圈到分层：Android 官方仓库里的 Clean Architecture · 潦草地</title>
+    <meta name="description" content="官方文档、示例仓库与那场争论" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem("lc-theme");
+          if (t !== "light" && t !== "dark") {
+            t = window.matchMedia("(prefers-color-scheme: dark)").matches
+              ? "dark"
+              : "light";
+          }
+          document.documentElement.dataset.theme = t;
+        } catch (e) {}
+      })();
+    </script>
+    <link rel="canonical" href="https://draft.run/posts/android-clean-architecture" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="潦草地" />
+    <meta property="og:title" content="从圆圈到分层：Android 官方仓库里的 Clean Architecture" />
+    <meta property="og:description" content="官方文档、示例仓库与那场争论" />
+    <meta property="og:url" content="https://draft.run/posts/android-clean-architecture" />
+    <meta property="og:locale" content="zh_CN" />
+    <meta name="twitter:card" content="summary" />
+    <link rel="alternate" type="application/rss+xml" title="潦草地" href="https://draft.run/rss.xml" />    <link rel="stylesheet" href="/style.css?v=32449efa" />
+  </head>
+
+  <body>
+    <a class="skip-link" href="#main">跳到正文</a>
+
+    <header class="header" data-header>
+      <div class="shell">
+        <a class="brand" href="/" aria-label="潦草地">
+          潦草地
+          <svg class="brand__scratch" viewBox="0 0 90 10" preserveAspectRatio="none" aria-hidden="true">
+            <path
+              d="M2 6q11-5 22 0t22 0t22 0t20 0"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.6"
+              stroke-linecap="round"
+            />
+          </svg>
+        </a>
+
+        <nav class="nav" aria-label="主导航">
+          <a href="/">文章</a>
+          <a href="/#categories">分类</a>
+          <a href="/#about">关于</a>
+        </nav>
+
+        <div class="header__tools">
+          <button class="icon-btn" type="button" aria-label="搜索" data-search>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <circle cx="10.5" cy="10.5" r="6.5" />
+              <path d="m19.5 19.5-4-4" />
+            </svg>
+          </button>
+          <button class="icon-btn" type="button" data-theme-toggle aria-label="切换到暗色">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" />
+            </svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4" />
+            </svg>
+          </button>
+          <a class="icon-btn" href="/rss.xml" aria-label="RSS">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16" />
+              <circle cx="5" cy="19" r="1.6" fill="currentColor" stroke="none" />
+            </svg>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <div class="wrap post-head">
+        <p class="post-kicker">Android</p>
+        <h1 class="post-title">从圆圈到分层：Android 官方仓库里的 Clean Architecture</h1>
+        <p class="post-dek">官方文档、示例仓库与那场争论</p>
+        <p class="post-meta">
+          <span>Android</span>
+          <span class="sep">·</span>
+          <span>约 40 分钟</span>
+        </p>
+        <hr class="rule" />
+      </div>
+
+      <div class="wrap post-layout">
+        <div class="post-main">
+          <article class="prose">
+            <figure data-block="0" class="prose-figure"><img src="/images/android-clean-architecture/00-cover.webp" alt="封面：四个圆圈与三层架构" loading="lazy" /></figure>
+
+<p data-block="1">2024 年 2 月下旬，<code>android/nowinandroid</code> 的讨论区出现一个帖子，标题是 <code>[Bug]: Breaking SOLID principles and Clean Architecture.</code>。发帖人贴了模块依赖图，指出 <code>:core:domain</code> 依赖 <code>:core:data</code>：在 Clean Architecture 里，这条边方向反了。他又补了一句，repository 接口放在 data 模块，用例层没有把契约握在手里，等于把最重要的一层做成了门面。</p>
+
+<p data-block="2">帖子下面争了十几轮。3 月 11 日，项目的技术负责人 dturner 回了一段，把官方立场压成两句话：</p>
+
+<blockquote data-block="3"><p>In the official guidance: the domain layer is optional. The domain layer depends on the data layer, not the other way round.</p></blockquote>
+
+<p data-block="4">这段话不带辩论技巧，但它解释了为什么两拨人读同一份代码会得出相反的结论。官方文档里 domain 可选，箭头从 domain 指向 data；Clean Architecture 里 domain 必需，接口在 domain，data 实现它。两套东西都叫 domain layer，指的却不是同一件事。</p>
+
+<p data-block="5">这篇博客只做一件事：把这些差异落到文件、Gradle 行、测试和日期上，再给出可执行的取舍。材料全部来自公开渠道：四页架构文档、三个官方仓库、Clean Architecture 原文，以及上面那个讨论。路径都可以点开核对；星标与提交数是 2026 年 11 月 29 日抓的，会变，但不影响结论。</p>
+
+<h2 data-block="6" id="1-clean-architecture">
+              1. 把 Clean Architecture 还原成三条约束
+              <a class="anchor" href="#1-clean-architecture">链接到此标题</a>
+            </h2>
+
+<p data-block="7">Clean Architecture 通常以一张图流传：四个同心圆，从里到外是 Entities、Use Cases、Interface Adapters、Frameworks &amp; Drivers。图很好记，但它不是规则。2012 年 8 月 13 日那篇文章里，规则只有一条：</p>
+
+<blockquote data-block="8"><p>The overriding rule that makes this architecture work is The Dependency Rule. This rule says that source code dependencies can only point inwards. Nothing in an inner circle can know anything at all about something in an outer circle.</p></blockquote>
+
+<p data-block="9">文章开头还列了五个同族架构：Alistair Cockburn 的六边形架构、Jeffrey Palermo 的洋葱架构、Martin 自己的 Screaming Architecture、DCI、Ivar Jacobson 的 BCE。它们的形状不同，目标一致：分离关注点，把业务规则和外部细节隔开。Clean Architecture 是这组想法的合并版，所以它天然带着「圆圈数量可调」的基因。原文自己就写了：</p>
+
+<blockquote data-block="10"><p>No, the circles are schematic. You may find that you need more than just these four. There&#x27;s no rule that says you must always have just these four. However, The Dependency Rule always applies.</p></blockquote>
+
+<p data-block="11">把这篇原文压干，剩下三条可以执行的东西。</p>
+
+<p data-block="12"><strong>依赖单选向。</strong> 编译期的 import 只能从外圈指向内圈。<code>UseCase</code> 可以 import <code>Entity</code>，反过来不行。</p>
+
+<p data-block="13"><strong>内圈无知。</strong> 内圈代码里不能出现外圈的名字：<code>Retrofit</code>、<code>Room</code>、<code>Context</code>、JSON DTO 都不行。原文的说法更严格：「the name of something declared in an outer circle must not be mentioned by the code in an inner circle」。</p>
+
+<p data-block="14"><strong>跨边界换数据形状。</strong> 原文专门提醒过：「data formats used in an outer circle should not be used by an inner circle」，跨边界传的应当是内圈用着最方便的结构，而不是把 Entity 或数据库行直接递过去。</p>
+
+<p data-block="15">三条约束里没有一条提到「要建几个目录」。四个圈只是示意，这一点原文写得相当明确。所以「Clean Architecture 等于 <code>presentation/domain/data</code> 三件套」这个等式，从一开始就不是原文的意思。</p>
+
+<h3 data-block="16" id="section-2">三件套是怎么长出来的</h3>
+
+<p data-block="17">2014 年 8 月 19 日，Fernando Cejas 建了 <code>android10/Android-CleanArchitecture</code>。仓库描述写得很直白：用 Uncle Bob 的 clean architecture 方法架构 Android 应用的系列文章配套示例。抓取时有 15,526 个星标，模板结构仍然是很多人心里的标准答案：</p>
+
+<div data-block="18" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">TEXT</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">Android-CleanArchitecture/</span>
+<span class="line">├─ domain/         User.java</span>
+<span class="line">│                  interactor/{UseCase, GetUserList, GetUserDetails}.java</span>
+<span class="line">│                  repository/UserRepository.java</span>
+<span class="line">├─ data/           UserDataRepository implements UserRepository</span>
+<span class="line">│                  entity/{UserEntity, UserEntityDataMapper}.java</span>
+<span class="line">│                  net/、cache/</span>
+<span class="line">└─ presentation/   MVP：Activity + Presenter + UserModelDataMapper</span></code></pre>
+            </div>
+
+<p data-block="19">这个仓库把三条约束做成了看得见的形状：接口在 domain，实现在 data，依赖从 data 指向 domain。它也顺手定义了一代 Android 工程师对 Clean Architecture 的第一印象：<code>UseCase</code> 基类、<code>Repository</code> 接口、三个模块、<code>presentation</code> 里放 MVP。</p>
+
+<p data-block="20">形状里有几个决定其实是可选的：domain 要不要单独成模块、接口放哪、UI 能不能碰 data。社区把整套形状当成必选项，问题就出在这里。十年后，官方仓库里的排法在这三处全都做了不同选择。</p>
+
+<figure data-block="21" class="prose-figure"><img src="/images/android-clean-architecture/01-history.webp" alt="从 2012 年的文章到 2024 年的仓库讨论" loading="lazy" /></figure>
+
+<blockquote data-block="22"><p>图里四个节点：2012 原文、2014 模板仓库、2017 前后的 Architecture Components、2024 年的讨论与补丁。2017 那个只作背景，不标具体月份。</p></blockquote>
+
+<h2 data-block="23" id="2-domain">
+              2. 官方文档的版本：三层、可选 domain、箭头同向
+              <a class="anchor" href="#2-domain">链接到此标题</a>
+            </h2>
+
+<p data-block="24">官方架构指南的开头给出的最小结构是两层：</p>
+
+<blockquote data-block="25"><p>Design every app with at least two layers:
+- The UI layer that displays app data on the screen.
+- The data layer that contains the business logic of your app and exposes app data.</p><p>You can add an additional architectural layer called the domain layer to simplify and reuse the interactions between the UI and data layers.</p></blockquote>
+
+<p data-block="26">三层图里有一句图注，很容易被跳过：</p>
+
+<blockquote data-block="27"><p>Note: The arrows in the diagrams in this guide represent dependencies between classes. For example, the domain layer depends on data layer classes.</p></blockquote>
+
+<p data-block="28">这句话是整个官方架构的坐标系。图里的箭头不是数据流，是编译期依赖。把箭头读成数据流，会得到完全相反的结论；把箭头读对，才会注意到 <code>domain → data</code> 这个方向和社区模板是相反的。</p>
+
+<h3 data-block="29" id="domain">domain 是可选的，而且官方专门提醒别混</h3>
+
+<p data-block="30">domain 层页面的第一段就在说可选，第二段给了那句几乎是为这篇博客准备的注释：</p>
+
+<blockquote data-block="31"><p>Note: The term &quot;domain layer&quot; is used in other software architectures, such as &quot;clean&quot; architecture, and has a different meaning there. Don&#x27;t confuse the definition of &quot;domain layer&quot; defined in the Android official architecture guidance with other definitions you may have read elsewhere. There may be subtle but important differences.</p></blockquote>
+
+<p data-block="32">同样的意思，Now in Android 的架构文档说得更直白：</p>
+
+<blockquote data-block="33"><p>The official Android architecture is different from other architectures, such as &quot;Clean Architecture&quot;. Concepts from other architectures may not apply here, or be applied in different ways.</p></blockquote>
+
+<p data-block="34">后一句有确切的合并记录：PR #1304，2024 年 3 月 18 日提交、19 日合并，起因就是开头那个讨论。维护者在讨论区说「已经给文档补了一句」，第二天 PR 就合了。Android 文档里那句 note 的加入时间没有查到公开记录，只能确认它在 2026 年 11 月的快照里。</p>
+
+<p data-block="35">同一页还给了三条实操规则，都能在官方仓库里找到对应代码：</p>
+
+<ul data-block="36"><li>命名：<code>动词 + 名词（可选）+ UseCase</code>，例如 <code>FormatDateUseCase</code>、<code>GetLatestNewsWithAuthorsUseCase</code>。</li><li>调用：Kotlin 里可以用 <code>operator fun invoke()</code>，让实例像函数一样被调用。原文的措辞是 &quot;you can&quot;，不是 &quot;you must&quot;。</li><li>生命周期与线程：UseCase 没有自己的生命周期，不持有可变数据，每次注入都新建实例；必须 main-safe，阻塞操作自己挪到合适的线程。</li></ul>
+
+<p data-block="37">还有一段讨论值得单独拎出来：要不要强制 UI 只能通过 domain 访问数据。官方的回答没有站队，只把利弊摆开。强制的好处是不让 UI 绕过 domain 里的逻辑（比如每次数据访问要打点）；坏处是「即使只是对 data 层的简单函数调用，你也得加一个用例，复杂度增加，收益很小」。结论是「只在需要时加」。这句话在 Now in Android 里执行得不算彻底：三个用例里两个在组合数据（<code>GetFollowableTopicsUseCase</code>、<code>GetSearchContentsUseCase</code>），第三个 <code>GetRecentSearchQueriesUseCase</code> 只是把调用转给 repository、顺手加了个默认条数。准则是一句话，落到代码里总有灰度。</p>
+
+<h3 data-block="38" id="ui">UI 层的那一半</h3>
+
+<p data-block="39">Clean Architecture 的边界是编译期的，靠接口与 import 约束。Android 官方还加了一层运行期的约束：单向数据流。两者配合，边界才完整。</p>
+
+<p data-block="40">UI 层页面对状态的定义很硬：UI 是状态的视觉表现，状态不可变，UI 自己不能改状态。原文的警告是：</p>
+
+<blockquote data-block="41"><p>Never modify the UI state in the UI directly unless the UI itself is the sole source of its data. Violating this principle results in multiple sources of truth for the same piece of information, leading to data inconsistencies and subtle bugs.</p></blockquote>
+
+<p data-block="42">推荐页把这条落成了几条可检查的规则：</p>
+
+<ul data-block="43"><li>ViewModel 只暴露一个名为 <code>uiState</code> 的属性；多块不相关的数据可以暴露多个，但要以 <code>uiState</code> 为默认形态。</li><li><code>uiState</code> 是 <code>StateFlow</code>；从其他层的数据流来时用 <code>stateIn</code> 加 <code>WhileSubscribed(5000)</code>，没有数据流时用 <code>MutableStateFlow</code> 加不可变暴露。</li><li>不要把事件从 ViewModel 发给 UI。事件在 ViewModel 里立刻处理，用处理结果引发状态更新。</li><li>ViewModel 用在屏幕级；可复用组件用普通状态容器类，不用 ViewModel。</li><li>ViewModel 不要持有 <code>Activity</code>、<code>Context</code>、<code>Resources</code>。</li></ul>
+
+<p data-block="44">这几条看着像 UI 规范，其实是 Clean Architecture 在 Android 上的另一半。domain 与 data 之间靠接口隔开，UI 与 domain 之间靠状态单向流动隔开。只要 UI 能随手改状态，即使接口都在 domain，数据的信任方向也已经断了。</p>
+
+<p data-block="45">两个具体形状：NiA 的 <code>InterestsUiState</code> 是密封接口（<code>Loading</code>、<code>Interests</code>、<code>Empty</code>），<code>TasksUiState</code> 是带默认值的 data class（<code>items</code>、<code>isLoading</code>、<code>filteringUiInfo</code>、<code>userMessage</code>）。一个表达互斥状态，一个表达可并存状态，选择取决于屏幕需要什么，不是风格问题。</p>
+
+<p data-block="46">UDF 的收益在测试上也看得见：状态是纯数据，断言 <code>uiState.value</code> 就行，不需要驱动 UI。</p>
+
+<figure data-block="47" class="prose-figure"><img src="/images/android-clean-architecture/02-two-diagrams.webp" alt="四种圆圈与三层架构的对照" loading="lazy" /></figure>
+
+<blockquote data-block="48"><p>左边是 2012 年原文的四圈示意，右边是官方三层图。中间标了两处真正的差异：接口归属，以及 domain 是否可选。两张图其余部分是同一个意图的不同画法。</p></blockquote>
+
+<h2 data-block="49" id="3-architecture-samples-domain">
+              3. 官方仓库考古（一）：architecture-samples，一个没有 domain 的旗舰样本
+              <a class="anchor" href="#3-architecture-samples-domain">链接到此标题</a>
+            </h2>
+
+<p data-block="50">先看三个仓库的分工，再逐个拆。</p>
+
+<figure data-block="51" class="prose-figure"><img src="/images/android-clean-architecture/03-repo-map.webp" alt="三个官方仓库各管一段" loading="lazy" /></figure>
+
+<blockquote data-block="52"><p><code>architecture-samples</code> 负责「怎么组织代码」，<code>nowinandroid</code> 负责「真实应用怎么分层与模块化」，<code>architecture-templates</code> 负责「新项目从哪个空壳开始」。三个仓库的 README 都写了「如果你想要的是另一个，请去另一个仓库」，分工是官方明说的。</p></blockquote>
+
+<p data-block="53"><code>android/architecture-samples</code>，45,920 个星标，<code>main</code> 分支 119 个文件。README 自述得很克制：UI 用 Compose，单 Activity 加 Navigation Compose；每个屏幕一个 ViewModel；data 层一个 repository 加两个 data source（Room 与假远程）；Hilt 注入；Flow 与协程。它还专门写了一节 &quot;What is it not&quot;：不是模板，去 architecture-templates；不是 UI 样本，去 compose-samples；不是真实生产应用，去 nowinandroid。</p>
+
+<p data-block="54"><strong>它没有 domain 层。</strong> 目录里既没有 <code>domain/</code>，也没有任何 <code>UseCase</code> 类。有的是更朴素的一条路：</p>
+
+<div data-block="55" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">TEXT</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">app/src/main/java/com/example/android/architecture/blueprints/todoapp/</span>
+<span class="line">├─ data/</span>
+<span class="line">│  ├─ Task.kt                     external model，给其他层用</span>
+<span class="line">│  ├─ TaskRepository.kt           接口，13 个方法</span>
+<span class="line">│  ├─ DefaultTaskRepository.kt    @Singleton 实现</span>
+<span class="line">│  ├─ ModelMappingExt.kt          三种模型之间的六个映射方向</span>
+<span class="line">│  ├─ source/local/               LocalTask + Room DAO</span>
+<span class="line">│  └─ source/network/             NetworkTask + 假远程</span>
+<span class="line">├─ tasks/TasksViewModel.kt        直接注 TaskRepository</span>
+<span class="line">├─ tasks/TasksScreen.kt</span>
+<span class="line">└─ util/Async.kt                  Loading / Error / Success</span></code></pre>
+            </div>
+
+<p data-block="56">下面几处细节值得看。</p>
+
+<p data-block="57"><strong>三种模型分得很干净。</strong> <code>data/Task.kt</code> 是给外部层用的模型，<code>data/source/local/LocalTask.kt</code> 是 Room 实体，<code>data/source/network/NetworkTask.kt</code> 是网络 DTO。<code>ModelMappingExt.kt</code> 开头的注释把这件事写死了：</p>
+
+<div data-block="58" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">KOTLIN</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">/**</span>
+<span class="line"> * There are three model types:</span>
+<span class="line"> *</span>
+<span class="line"> * - Task: External model exposed to other layers <span class="tok-kw">in</span> the architecture. Obtained using <span class="tok-str">`toExternal`</span>.</span>
+<span class="line"> * - NetworkTask: Internal model used to represent a task from the network. Obtained using <span class="tok-str">`toNetwork`</span>.</span>
+<span class="line"> * - LocalTask: Internal model used to represent a task stored locally <span class="tok-kw">in</span> a database. Obtained using <span class="tok-str">`toLocal`</span>.</span>
+<span class="line"> */</span></code></pre>
+            </div>
+
+<p data-block="59">这个文件 92 行，六个方向的扩展函数。<code>NetworkTask.toLocal()</code> 顺手做了字段改名：<code>shortDescription</code> 变成 <code>description</code>，<code>status == COMPLETE</code> 变成 <code>isCompleted</code>。这就是原文说的「跨边界换成内圈用着最方便的结构」，只不过这里的「内圈」不是 domain，是 data 层对外的 external model。</p>
+
+<p data-block="60"><strong>接口和实现分开，但都在 data 里。</strong> <code>TaskRepository</code> 是接口，读操作返回 <code>Flow</code>，写操作是 <code>suspend</code> 函数；<code>DefaultTaskRepository</code> 是 <code>@Singleton</code> 实现，构造器注入网络源、DAO、dispatcher 与 scope。写路径有个顺序：先写本地，再 <code>saveTasksToNetwork()</code>。本地是可信来源，网络是同步目标，这个顺序让离线可用。</p>
+
+<p data-block="61"><strong>ViewModel 直接吃 repository。</strong> <code>TasksViewModel</code> 注入的是 <code>TaskRepository</code>，不是 UseCase。它把任务流、筛选状态、loading、用户消息四条流 <code>combine</code> 成一个 <code>TasksUiState</code>，筛选逻辑 <code>filterTasks(tasks, type)</code> 就写在 ViewModel 里。严格 Clean Architecture 的视角看，这段业务逻辑漏进了 UI 层；官方的判断是，它是展示逻辑，不是业务规则，放在状态容器里合适。</p>
+
+<p data-block="62"><strong>同步策略藏在 repository 里。</strong> <code>DefaultTaskRepository.refresh()</code> 的做法很土：清空本地，再整体写入网络数据。注释自己承认这是 &quot;one-way sync everything&quot;，真实应用应该参考 offline-first 那一页。写操作先落本地，再用 <code>@ApplicationScope</code> 起一个不等结果的任务推给网络；失败被吞掉，注释里写着「a real app you&#x27;d handle the exception ... by exposing a networkStatus flow」。这些判断都在 repository 里，不在 ViewModel，也不在 UseCase（它不存在）。data 层之所以被官方定义为「包含业务逻辑」，看这个类就明白：同步顺序、冲突处理、失败降级，都是业务决策。</p>
+
+<p data-block="63"><strong>错误是 UI 状态，不是返回值。</strong> repository 的读只返回 <code>Flow&lt;List&lt;Task&gt;&gt;</code>，没有包 <code>Result</code>。ViewModel 用 <code>catch</code> 把异常转成 <code>Async.Error</code>，再映射成 <code>TasksUiState.userMessage</code>。这套做法把「错误怎么呈现」留给了 UI 层，data 层只负责抛。对比很多 Clean Architecture 模板会在用例层包一层 <code>Result&lt;T&gt;</code>，两者的差别不在对错，在错误发生时谁有权决定下一步。</p>
+
+<p data-block="64"><code>shared-test</code> 模块里还躺着 <code>FakeTaskRepository</code>、<code>FakeTaskDao</code>、<code>FakeNetworkDataSource</code>、<code>MainCoroutineRule</code>，<code>test</code> 与 <code>androidTest</code> 共用。这是官方对「接口边界值不值」的实际回答：值得，所以 fake 能作为一等公民单独发一个模块，而不是某个测试类里的内部类。</p>
+
+<h3 data-block="65" id="section-7">顺带看模板仓库</h3>
+
+<p data-block="66"><code>architecture-templates</code> 的 <code>main</code> 分支只有 7 个文件，因为代码放在 <code>base</code> 与 <code>multimodule</code> 两个分支里。README 把分工写得很清楚：模板给新项目用，不是教学样本。</p>
+
+<p data-block="67"><code>base</code> 分支 58 个文件，是一个单模块应用：<code>data/MyModelRepository.kt</code> 里接口与 <code>DefaultMyModelRepository</code> 同文件，<code>data/local/database/</code> 放 Room，<code>ui/mymodel/</code> 放 Screen 与 ViewModel，<code>ui/theme/</code> 放主题。没有 domain，没有 external model，repository 直接把 Entity 映射成 <code>String</code>。</p>
+
+<p data-block="68">这是官方对「新项目默认长什么样」的回答：两层、单模块、接口与实现同文件。需要多模块时用 <code>multimodule</code> 分支（81 个文件），切分方式就是 <code>:core:model</code>、<code>:core:data</code>、<code>:feature:*</code> 那一套。仓库还带一个 <code>customizer.sh</code>，把包名、类型名、应用名一次性替换掉，省得新建项目后手工改名。</p>
+
+<p data-block="69">三个仓库放在一起看，分工是这样：<code>architecture-templates</code> 是起点，<code>nowinandroid</code> 是终点，<code>architecture-samples</code> 是两者之间的对照实验，专门用来展示「没有 domain 也能把边界做对」。</p>
+
+<h2 data-block="70" id="4-nowinandroid">
+              4. 官方仓库考古（二）：nowinandroid，模块图就是依赖规则
+              <a class="anchor" href="#4-nowinandroid">链接到此标题</a>
+            </h2>
+
+<p data-block="71"><code>android/nowinandroid</code>，22,149 个星标，715 个文件，三十多个 Gradle 模块。它比 samples 大一个量级，也正好用来观察「有 domain 的时候官方怎么排」。</p>
+
+<p data-block="72"><code>settings.gradle.kts</code> 的 include 列表就是一张架构图：</p>
+
+<div data-block="73" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">KOTLIN</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line"><span class="tok-fn">include</span>(<span class="tok-str">&quot;:app&quot;</span>)</span>
+<span class="line"><span class="tok-fn">include</span>(<span class="tok-str">&quot;:core:data&quot;</span>)</span>
+<span class="line"><span class="tok-fn">include</span>(<span class="tok-str">&quot;:core:database&quot;</span>)</span>
+<span class="line"><span class="tok-fn">include</span>(<span class="tok-str">&quot;:core:domain&quot;</span>)</span>
+<span class="line"><span class="tok-fn">include</span>(<span class="tok-str">&quot;:core:model&quot;</span>)</span>
+<span class="line"><span class="tok-fn">include</span>(<span class="tok-str">&quot;:core:network&quot;</span>)</span>
+<span class="line"><span class="tok-fn">include</span>(<span class="tok-str">&quot;:core:ui&quot;</span>)</span>
+<span class="line"><span class="tok-com">// ... 其余 core 模块省略</span></span>
+<span class="line"><span class="tok-fn">include</span>(<span class="tok-str">&quot;:feature:foryou:api&quot;</span>)</span>
+<span class="line"><span class="tok-fn">include</span>(<span class="tok-str">&quot;:feature:foryou:impl&quot;</span>)</span>
+<span class="line"><span class="tok-fn">include</span>(<span class="tok-str">&quot;:feature:interests:api&quot;</span>)</span>
+<span class="line"><span class="tok-fn">include</span>(<span class="tok-str">&quot;:feature:interests:impl&quot;</span>)</span>
+<span class="line"><span class="tok-com">// ... 其余 feature 省略</span></span></code></pre>
+            </div>
+
+<p data-block="74"><code>core/domain/README.md</code> 里有一张自动生成的 Mermaid 依赖图，关键几行：</p>
+
+<div data-block="75" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">TEXT</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">:core:domain --&gt; :core:data</span>
+<span class="line">:core:domain --&gt; :core:model</span>
+<span class="line">:core:data  --&gt; :core:database</span>
+<span class="line">:core:data  --&gt; :core:network</span>
+<span class="line">:core:database --&gt; :core:model</span>
+<span class="line">:core:network  --&gt; :core:model</span></code></pre>
+            </div>
+
+<p data-block="76"><code>core/domain/build.gradle.kts</code> 把这件事又写了一遍：</p>
+
+<div data-block="77" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">KOTLIN</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">dependencies {</span>
+<span class="line">    <span class="tok-fn">api</span>(projects<span class="tok-prop">.core</span><span class="tok-prop">.data</span>)</span>
+<span class="line">    <span class="tok-fn">api</span>(projects<span class="tok-prop">.core</span><span class="tok-prop">.model</span>)</span>
+<span class="line">    <span class="tok-fn">implementation</span>(libs<span class="tok-prop">.javax</span><span class="tok-prop">.inject</span>)</span>
+<span class="line">    <span class="tok-fn">testImplementation</span>(projects<span class="tok-prop">.core</span><span class="tok-prop">.testing</span>)</span>
+<span class="line">}</span></code></pre>
+            </div>
+
+<p data-block="78"><strong>domain 依赖 data。</strong> 这是与 Clean Architecture 最刺眼的一处不同。社区模板里 <code>UserRepository</code> 接口在 domain、实现 <code>UserDataRepository</code> 在 data，边是 data → domain；NiA 里 <code>NewsRepository</code> 接口在 <code>core/data</code>，边是 domain → data。同一个名字，两条相反的箭头。</p>
+
+<p data-block="79"><code>core/domain</code> 里一共三个文件，三个 UseCase：</p>
+
+<div data-block="80" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">TEXT</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">core/domain/src/main/kotlin/com/google/samples/apps/nowinandroid/core/domain/</span>
+<span class="line">├─ GetFollowableTopicsUseCase.kt</span>
+<span class="line">├─ GetRecentSearchQueriesUseCase.kt</span>
+<span class="line">└─ GetSearchContentsUseCase.kt</span></code></pre>
+            </div>
+
+<p data-block="81"><code>GetFollowableTopicsUseCase</code> 的全貌（去掉注释与排序枚举）：</p>
+
+<div data-block="82" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">KOTLIN</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line"><span class="tok-kw">class</span> GetFollowableTopicsUseCase @Inject <span class="tok-fn">constructor</span>(</span>
+<span class="line">    <span class="tok-kw">private</span> <span class="tok-kw">val</span> topicsRepository: TopicsRepository,</span>
+<span class="line">    <span class="tok-kw">private</span> <span class="tok-kw">val</span> userDataRepository: UserDataRepository,</span>
+<span class="line">) {</span>
+<span class="line">    operator <span class="tok-kw">fun</span> <span class="tok-fn">invoke</span>(sortBy: TopicSortField = NONE): Flow&lt;List&lt;FollowableTopic&gt;&gt; = <span class="tok-fn">combine</span>(</span>
+<span class="line">        userDataRepository<span class="tok-prop">.userData</span>,</span>
+<span class="line">        topicsRepository<span class="tok-prop">.getTopics</span>(),</span>
+<span class="line">    ) { userData, topics -&gt;</span>
+<span class="line">        <span class="tok-kw">val</span> followedTopics = topics<span class="tok-prop">.map</span> { topic -&gt;</span>
+<span class="line">            <span class="tok-fn">FollowableTopic</span>(topic = topic, isFollowed = topic<span class="tok-prop">.id</span> <span class="tok-kw">in</span> userData<span class="tok-prop">.followedTopics</span>)</span>
+<span class="line">        }</span>
+<span class="line">        <span class="tok-kw">when</span> (sortBy) {</span>
+<span class="line">            NAME -&gt; followedTopics<span class="tok-prop">.sortedBy</span> { it<span class="tok-prop">.topic</span><span class="tok-prop">.name</span> }</span>
+<span class="line">            <span class="tok-kw">else</span> -&gt; followedTopics</span>
+<span class="line">        }</span>
+<span class="line">    }</span>
+<span class="line">}</span></code></pre>
+            </div>
+
+<p data-block="83">它做的事情，正好是官方 domain 页举的第一个例子：combine 多个 repository。两个 repository、一条 <code>combine</code>、一个 <code>Flow</code>，构造函数注入，没有一个 Android 类。另一个 <code>GetSearchContentsUseCase</code> 也是同一个模式，把搜索仓库的结果与用户数据合成 <code>UserSearchResult</code>。</p>
+
+<p data-block="84">接口本身很短：</p>
+
+<div data-block="85" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">KOTLIN</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line"><span class="tok-kw">interface</span> NewsRepository : Syncable {</span>
+<span class="line">    <span class="tok-kw">fun</span> <span class="tok-fn">getNewsResources</span>(</span>
+<span class="line">        query: NewsResourceQuery = <span class="tok-fn">NewsResourceQuery</span>(</span>
+<span class="line">            filterTopicIds = <span class="tok-kw">null</span>,</span>
+<span class="line">            filterNewsIds = <span class="tok-kw">null</span>,</span>
+<span class="line">        ),</span>
+<span class="line">    ): Flow&lt;List&lt;NewsResource&gt;&gt;</span>
+<span class="line">}</span></code></pre>
+            </div>
+
+<p data-block="86">实现是 <code>internal class OfflineFirstNewsRepository</code>，类注释第一句：「Disk storage backed implementation of the [NewsRepository]. Reads are exclusively from local storage to support offline access.」读路径只有两行：</p>
+
+<div data-block="87" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">KOTLIN</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line"><span class="tok-kw">override</span> <span class="tok-kw">fun</span> <span class="tok-fn">getNewsResources</span>(query: NewsResourceQuery): Flow&lt;List&lt;NewsResource&gt;&gt; =</span>
+<span class="line">    newsResourceDao<span class="tok-prop">.getNewsResources</span>(...)</span>
+<span class="line">        <span class="tok-prop">.map</span> { it<span class="tok-prop">.map</span>(PopulatedNewsResource:<span class="tok-prop">:asExternalModel</span>) }</span></code></pre>
+            </div>
+
+<p data-block="88">写路径更值得看。<code>syncWith()</code> 先从网络拉变更列表，再分批（<code>SYNC_BATCH_SIZE = 40</code>）把网络数据 upsert 进 Room；读的人根本不知道网络存在。这是官方文档说的 source of truth，也是 <code>OfflineFirst</code> 这个前缀的含义：本地数据库是唯一可信来源，网络只负责往里灌数据。</p>
+
+<p data-block="89">同步这件事在 NiA 里被抽成了一套小机制：</p>
+
+<div data-block="90" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">KOTLIN</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line"><span class="tok-kw">interface</span> Syncable {</span>
+<span class="line">    <span class="tok-kw">suspend</span> <span class="tok-kw">fun</span> <span class="tok-fn">syncWith</span>(synchronizer: Synchronizer): Boolean</span>
+<span class="line">}</span>
+<span class="line"></span>
+<span class="line"><span class="tok-kw">suspend</span> <span class="tok-kw">fun</span> Synchronizer<span class="tok-prop">.changeListSync</span>(</span>
+<span class="line">    versionReader: (ChangeListVersions) -&gt; Int,</span>
+<span class="line">    changeListFetcher: <span class="tok-kw">suspend</span> (Int) -&gt; List&lt;NetworkChangeList&gt;,</span>
+<span class="line">    versionUpdater: ChangeListVersions.(Int) -&gt; ChangeListVersions,</span>
+<span class="line">    modelDeleter: <span class="tok-kw">suspend</span> (List&lt;String&gt;) -&gt; Unit,</span>
+<span class="line">    modelUpdater: <span class="tok-kw">suspend</span> (List&lt;String&gt;) -&gt; Unit,</span>
+<span class="line">) = suspendRunCatching { <span class="tok-com">/* 拉变更、删、更新、写回版本 */</span> }<span class="tok-prop">.isSuccess</span></span></code></pre>
+            </div>
+
+<p data-block="91"><code>changeListSync</code> 的注释用 git 打比方：先 <code>git fetch</code> 拿变更列表，再 <code>git pull</code> 拉具体数据，最后更新本地 HEAD。调度交给 <code>:sync:work</code> 里的 <code>SyncWorker</code>，失败按指数退避重试。</p>
+
+<p data-block="92">这段代码回答了「业务逻辑到底在哪一层」这个争论。同步算法是业务逻辑，它在 data；domain 层的三个用例没有一行涉及同步。官方把 data 层定义为「包含应用的绝大部分业务逻辑」；这类代码就是那句话的注脚。</p>
+
+<p data-block="93">模型三层齐全，而且归属分得很清楚：</p>
+
+<ul data-block="94"><li><code>core/network/model/NetworkNewsResource.kt</code>：网络 DTO，只被 network 模块认识。</li><li><code>core/database/model/NewsResourceEntity.kt</code>：Room <code>@Entity(tableName = &quot;news_resources&quot;)</code>，同文件里带 <code>asExternalModel()</code>。</li><li><code>core/model/data/NewsResource.kt</code>：注释写着「External data layer representation」，模块是纯 JVM 库，只依赖 <code>kotlinx-datetime</code>。</li><li><code>core/data/model/NewsResource.kt</code>：<code>NetworkNewsResource.asEntity()</code> 与 <code>asExternalModel(topics)</code> 两个方向的映射。</li></ul>
+
+<p data-block="95">映射函数散在各个模块里，贴着各自的数据模型放：网络到实体、网络到外部模型的映射在 data，实体到外部模型（含 topics 填充）的映射在 database。哪一层认识哪种模型，看文件位置就知道。</p>
+
+<p data-block="96">UI 层这边，<code>InterestsViewModel</code> 是标准的 UDF 写法：</p>
+
+<div data-block="97" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">KOTLIN</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line"><span class="tok-kw">val</span> uiState: StateFlow&lt;InterestsUiState&gt; = <span class="tok-fn">combine</span>(</span>
+<span class="line">    selectedTopicId,</span>
+<span class="line">    <span class="tok-fn">getFollowableTopics</span>(sortBy = TopicSortField<span class="tok-prop">.NAME</span>),</span>
+<span class="line">    InterestsUiState:<span class="tok-prop">:Interests</span>,</span>
+<span class="line">)<span class="tok-prop">.stateIn</span>(</span>
+<span class="line">    scope = viewModelScope,</span>
+<span class="line">    started = SharingStarted<span class="tok-prop">.WhileSubscribed</span>(5_000),</span>
+<span class="line">    initialValue = InterestsUiState<span class="tok-prop">.Loading</span>,</span>
+<span class="line">)</span>
+<span class="line"></span>
+<span class="line"><span class="tok-kw">fun</span> <span class="tok-fn">followTopic</span>(followedTopicId: String, followed: Boolean) {</span>
+<span class="line">    viewModelScope<span class="tok-prop">.launch</span> {</span>
+<span class="line">        userDataRepository<span class="tok-prop">.setTopicIdFollowed</span>(followedTopicId, followed)</span>
+<span class="line">    }</span>
+<span class="line">}</span></code></pre>
+            </div>
+
+<p data-block="98">读走 UseCase，写直接调 repository。这不是偷懒，NiA 的架构文档写明了：domain 层「does not (for now) contain any use cases for event handling」，事件由 UI 层直接调 repository 方法处理。</p>
+
+<p data-block="99">所以 NiA 的排法是：有 domain，但 domain 只放组合与转换的用例；接口在 data，domain 依赖它；最稳定的是 <code>core:model</code>（纯 JVM，谁都能依赖），不是 use case；事件不走 domain。它满足「依赖单向」，放弃「内层拥有契约」。</p>
+
+<figure data-block="100" class="prose-figure"><img src="/images/android-clean-architecture/04-module-graph.webp" alt="Now in Android 的简化模块依赖图" loading="lazy" /></figure>
+
+<blockquote data-block="101"><p>图里把三十多个模块压成 12 个。最粗的那条橙边是 <code>domain → data</code>，Clean Architecture 会把它画反；<code>core:model</code> 在最下层，被 database、network、domain 同时依赖，是它在官方体系里承担「实体」角色的证据。</p></blockquote>
+
+<p data-block="102">顺带记一笔文档与代码的时差：<code>docs/ArchitectureLearningJourney.md</code> 的示例小节还提到 <code>GetUserNewsResourcesUseCase</code>，抓取时点的 <code>core/domain</code> 里已经没有这个类了。文档落后于代码是常态，引用类名时以仓库为准，引用原则时以文档为准。</p>
+
+<h2 data-block="103" id="5">
+              5. 差异清单：两种排法到底差在哪
+              <a class="anchor" href="#5">链接到此标题</a>
+            </h2>
+
+<p data-block="104">把上面的代码与社区模板叠在一起，差异只有四处，但每一处都会改变模块图。</p>
+
+<div data-block="105" class="table-wrap"><table><caption>两种排法的四处差异</caption><thead><tr><th>差异点</th><th>Clean Architecture</th><th>Android 官方</th></tr></thead><tbody><tr><td>接口放哪</td><td>domain 模块</td><td>data 模块</td></tr><tr><td>domain 是否必需</td><td>必需</td><td>可选</td></tr><tr><td>UI 能否直接依赖 data</td><td>严格派不允许</td><td>允许，两层起步</td></tr><tr><td>跨边界的数据</td><td>用例的输入输出</td><td>external model（core:model）</td></tr></tbody></table></div>
+
+<p data-block="106">四处里最要命的是第一处。接口放 data，data 就不依赖任何其他层，于是 domain 可以依赖 data，UI 可以依赖 data，箭头全部朝一个方向；接口放 domain，data 必须依赖 domain，箭头反过来，换来的是「内层拥有契约」。</p>
+
+<p data-block="107">dturner 在讨论里把这条讲得很直：官方架构「easier to grasp from a conceptual level, simply because the dependency arrows all go the same way」。他也承认这只是取舍，不是高下：</p>
+
+<blockquote data-block="108"><p>as long as you are actually splitting interfaces and implementations, whether that&#x27;s: within the same module (which is what we do in NiA e.g. :core:data), separate api and impl modules (good suggestion) or in a domain module (Clean arch). it&#x27;s actually not that important.</p></blockquote>
+
+<p data-block="109">他同时给了 Clean Architecture 三条优点，写得公道，值得原样抄下来：</p>
+
+<blockquote data-block="110"><p>Easier to change business logic. Clear encapsulation of this logic from the outset. No business logic in UI or data layers. In Android apps strictly following Clean Architecture, the business logic is usually contained in plain JVM library modules (which have no Android dependency). This can be useful in cross-platform apps.</p></blockquote>
+
+<p data-block="111">这三条解释了为什么 CA 在跨端团队里仍然流行。业务规则放进纯 JVM 模块，可以被 Android、后端、iOS 侧一起复用，这不是审美偏好，是「接口放 domain」换来的真实收益。</p>
+
+<p data-block="112">讨论里还有一种折中方案，是把接口拆成 <code>data-api</code> 模块：接口和模型放 <code>data-api</code>，实现放 <code>data-impl</code>，于是 <code>domain → data-api</code>，<code>data-impl → data-api</code>，既保持单向，又让内层拥有契约。dturner 对它的评价是「good suggestion」。这个方案多出来的成本是模块数量与构建配置，官方 modularization 文档里有一整节讲 api/impl 拆分，连按 build variant 换实现的写法都给了。所以「官方反对依赖倒置」这个说法不成立，官方只是把依赖倒置放到了模块一级，而不是层一级。</p>
+
+<h2 data-block="113" id="6-di">
+              6. 装配：接口归谁，DI 说了算
+              <a class="anchor" href="#6-di">链接到此标题</a>
+            </h2>
+
+<p data-block="114">模块图回答「接口放在哪个模块」，代码还要回答「谁把实现塞进接口」。后一件事由 DI 容器做。</p>
+
+<p data-block="115">NiA 的 <code>core/data/di/DataModule.kt</code> 是全部答案的浓缩：</p>
+
+<div data-block="116" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">KOTLIN</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line">@Module</span>
+<span class="line">@<span class="tok-fn">InstallIn</span>(SingletonComponent:<span class="tok-prop">:class</span>)</span>
+<span class="line"><span class="tok-kw">abstract</span> <span class="tok-kw">class</span> DataModule {</span>
+<span class="line"></span>
+<span class="line">    @Binds</span>
+<span class="line">    <span class="tok-kw">internal</span> <span class="tok-kw">abstract</span> <span class="tok-kw">fun</span> <span class="tok-fn">bindsNewsResourceRepository</span>(</span>
+<span class="line">        newsRepository: OfflineFirstNewsRepository,</span>
+<span class="line">    ): NewsRepository</span>
+<span class="line"></span>
+<span class="line">    <span class="tok-com">// ... 其余六个 repository 与 monitor 的绑定</span></span>
+<span class="line">}</span></code></pre>
+            </div>
+
+<p data-block="117">三处细节值得留意。用 <code>@Binds</code> 而不是 <code>@Provides</code>，因为这个绑定没有构造逻辑，只是把实现类型映射到接口类型，注解处理器在编译期生成工厂，运行时零开销。绑定函数标了 <code>internal</code>，装配细节不外泄，模块外只看得见 <code>NewsRepository</code>。类是 <code>abstract class</code>，因为 <code>@Binds</code> 要求抽象方法。</p>
+
+<p data-block="118">于是依赖图变成一条链：<code>GetFollowableTopicsUseCase</code> 要 <code>TopicsRepository</code>，Hilt 找到 <code>OfflineFirstTopicsRepository</code> 塞进去。UseCase 的构造器上写的是接口，运行时拿到实现。这才是依赖倒置的实际落点：箭头画向哪边只是结果，真正决定它的是「谁负责 new」。</p>
+
+<p data-block="119">Clean Architecture 里这套绑定通常写成 domain 模块里的 <code>RepositoryModule</code>：接口在 domain，实现在 data，Hilt 模块放 app 或 data。位置不同，机制一样。所以两套排法的差别可以再精确一点：差别不在「用不用依赖倒置」，在「接口归谁」。接口归谁，决定了绑定写在哪一层。</p>
+
+<p data-block="120">手动 DI 同样成立。官方 DI 页把 DI 定义为「把依赖作为参数传入」，Hilt 是项目变复杂后的选择；推荐页给的门槛是：有多个含 ViewModel 的屏幕、用 WorkManager、需要按返回栈限定 ViewModel 时才值得上 Hilt。小项目用手写容器加工厂，模块图一样干净，构建时间更短。</p>
+
+<p data-block="121">一段提醒：DI 容器会让装配关系从类型系统里消失一部分，构造器上只写接口，谁提供实现要看模块。Hilt 好在有编译期校验，但如果你在 <code>@Provides</code> 里写分支逻辑（按 build type 返回不同实现），测试与生产的差异就从模块图转移进了容器。官方 modularization patterns 推荐用 build variant 依赖而不是运行时分支，理由就在这里：</p>
+
+<div data-block="122" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">KOTLIN</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line"><span class="tok-fn">releaseImplementation</span>(<span class="tok-fn">project</span>(<span class="tok-str">&quot;:database:impl:firestore&quot;</span>))</span>
+<span class="line"><span class="tok-fn">debugImplementation</span>(<span class="tok-fn">project</span>(<span class="tok-str">&quot;:database:impl:room&quot;</span>))</span>
+<span class="line"><span class="tok-fn">androidTestImplementation</span>(<span class="tok-fn">project</span>(<span class="tok-str">&quot;:database:impl:mock&quot;</span>))</span></code></pre>
+            </div>
+
+<p data-block="123">差异留在构建系统里，<code>dependencies</code> 任务能看见，Review 时也能看见。</p>
+
+<h2 data-block="124" id="7">
+              7. 一次读请求的完整路径
+              <a class="anchor" href="#7">链接到此标题</a>
+            </h2>
+
+<p data-block="125">抽象讲完，走一遍真实代码。用 NiA 的 Interests 屏，从点击到像素。</p>
+
+<figure data-block="126" class="prose-figure"><img src="/images/android-clean-architecture/05-request-path.webp" alt="一次读请求穿过四层" loading="lazy" /></figure>
+
+<blockquote data-block="127"><p>图里横向是参与者，纵向是调用顺序。每一跳换一次类型：Room 实体、external model、用例产物、UI 状态；实线是调用，虚线是回流。</p></blockquote>
+
+<ol data-block="128"><li>Compose 侧拿到一个 <code>StateFlow&lt;InterestsUiState&gt;</code>，用 <code>collectAsStateWithLifecycle()</code> 订阅。</li><li><code>InterestsViewModel</code> 把两条流（选中 topic、UseCase 返回的 <code>Flow&lt;List&lt;FollowableTopic&gt;&gt;</code>）用 <code>combine</code> 加 <code>InterestsUiState::Interests</code> 合成一个，再用 <code>stateIn</code> 变成热流，<code>WhileSubscribed(5_000)</code> 表示没有订阅者五秒后停。</li><li>UseCase 把 <code>UserDataRepository.userData</code> 与 <code>TopicsRepository.getTopics()</code> <code>combine</code>，给每个 topic 补上 <code>isFollowed</code>。</li><li><code>TopicsRepository</code> 是接口，实现在 <code>core/data</code>：读 <code>TopicDao</code> 的 Flow，<code>map</code> 成 external model。</li><li><code>TopicDao</code> 的 SQL 返回 <code>TopicEntity</code>，只有 <code>:core:database</code> 认识这个类型。</li><li>回到 UI，<code>InterestsUiState</code> 是密封接口，<code>Loading</code>、<code>Interests</code>、<code>Empty</code> 三个状态分别渲染。</li></ol>
+
+<p data-block="129">这条链上出现了四个类型，三次边界：</p>
+
+<div data-block="130" class="table-wrap"><table><caption>一次读请求里跨边界的数据</caption><thead><tr><th>边界</th><th>流出类型</th><th>流入类型</th><th>谁做转换</th></tr></thead><tbody><tr><td>database → data</td><td><code>TopicEntity</code></td><td><code>Topic</code></td><td><code>asExternalModel()</code></td></tr><tr><td>data → domain</td><td><code>Topic</code></td><td><code>FollowableTopic</code></td><td>UseCase 里的 <code>combine</code></td></tr><tr><td>domain → UI</td><td><code>FollowableTopic</code></td><td><code>InterestsUiState</code></td><td>ViewModel 的 <code>stateIn</code></td></tr></tbody></table></div>
+
+<p data-block="131">Clean Architecture 的第三条约束（跨边界换形状）在这条链上是成立的，每一跳都在换类型，没有把 Room 实体递给 ViewModel。不成立的是「边界由内层定义」：<code>TopicsRepository</code> 这个接口在 data，由 data 定义规则，domain 照着用。</p>
+
+<p data-block="132">写路径短得多。<code>followTopic()</code> 直接调 <code>userDataRepository.setTopicIdFollowed()</code>，写进 DataStore，Room 那边的 Flow 不动。没有 UseCase，没有事务脚本。官方文档说 domain 只在「复杂逻辑或复用逻辑」时需要，这条路径就是「不需要」的样子。</p>
+
+<h2 data-block="133" id="8">
+              8. 边界怎么变成编译器能检查的东西
+              <a class="anchor" href="#8">链接到此标题</a>
+            </h2>
+
+<p data-block="134">依赖规则如果只写在文档里，半年后一定被绕过。Android 官方给的执法工具是 Gradle 模块，加两条 Kotlin 可见性规则。</p>
+
+<figure data-block="135" class="prose-figure"><img src="/images/android-clean-architecture/06-boundary.webp" alt="用模块与可见性把边界钉住" loading="lazy" /></figure>
+
+<blockquote data-block="136"><p>图里三条边分别是 <code>api</code>、<code>implementation</code>、<code>internal</code>。红色那条是被 CI 拦下的非法依赖：feature 绕过 data 直接依赖 network。</p></blockquote>
+
+<p data-block="137"><strong>模块即边界。</strong> 官方 modularization 文档列了模块类型，也解释了 <code>api</code> 与 <code>implementation</code> 的区别：<code>api</code> 把依赖传递给消费者，<code>implementation</code> 不传。<code>core/domain/build.gradle.kts</code> 里 <code>api(projects.core.data)</code> 是有意的，domain 的公开签名里出现了 data 的类型，必须传递；<code>implementation(libs.javax.inject)</code> 也是有意为之，<code>@Inject</code> 不该泄漏给上层。</p>
+
+<p data-block="138"><strong><code>internal</code> 关门。</strong> <code>OfflineFirstNewsRepository</code> 是 <code>internal class</code>，模块外看不见，只能通过 <code>NewsRepository</code> 接口使用。官方 modularization 文档的建议原话是「expose as little as possible」，「prefer implementation over api」。</p>
+
+<p data-block="139"><strong>feature 拆 api/impl。</strong> NiA 的 <code>feature:interests:api</code> 只有导航 key 与路由，<code>impl</code> 里才是屏幕与 ViewModel；<code>app</code> 依赖每个 <code>impl</code> 负责装配，feature 之间只依赖对方的 <code>api</code>。这是模块级的依赖倒置。第 6 节那段 <code>releaseImplementation</code> 是同一思路的另一种用法：实现随构建类型切换，消费者始终只依赖抽象。</p>
+
+<p data-block="140">dturner 的说法是：依赖倒置仍然在用，只是「applied at a module/object level, rather than at an architectural layer level」。</p>
+
+<p data-block="141"><strong>CI 检查。</strong> 文档没给现成脚本，但可以写一个几十行的 Gradle 任务，把「domain 不许碰 Android 与网络库」变成构建失败。下面是一个能跑的最小版本：</p>
+
+<div data-block="142" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">KOTLIN</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line"><span class="tok-com">// core/domain/build.gradle.kts</span></span>
+<span class="line"><span class="tok-kw">val</span> checkDomainBoundary <span class="tok-kw">by</span> tasks<span class="tok-prop">.registering</span> {</span>
+<span class="line">    <span class="tok-kw">val</span> classpath = configurations<span class="tok-prop">.named</span>(<span class="tok-str">&quot;releaseCompileClasspath&quot;</span>)</span>
+<span class="line">    doLast {</span>
+<span class="line">        classpath<span class="tok-prop">.get</span>()<span class="tok-prop">.incoming</span><span class="tok-prop">.resolutionResult</span><span class="tok-prop">.allComponents</span></span>
+<span class="line">            <span class="tok-prop">.mapNotNull</span> { it<span class="tok-prop">.moduleVersion</span>?<span class="tok-prop">.group</span> }</span>
+<span class="line">            <span class="tok-prop">.filter</span> { group -&gt;</span>
+<span class="line">                group<span class="tok-prop">.startsWith</span>(<span class="tok-str">&quot;androidx.&quot;</span>) || group<span class="tok-prop">.startsWith</span>(<span class="tok-str">&quot;com.squareup.retrofit2&quot;</span>)</span>
+<span class="line">            }</span>
+<span class="line">            <span class="tok-prop">.distinct</span>()</span>
+<span class="line">            <span class="tok-prop">.forEach</span> { group -&gt; <span class="tok-fn">error</span>(<span class="tok-str">&quot;:core:domain 不允许依赖 $group&quot;</span>) }</span>
+<span class="line">    }</span>
+<span class="line">}</span>
+<span class="line"></span>
+<span class="line">tasks<span class="tok-prop">.named</span>(<span class="tok-str">&quot;check&quot;</span>) { <span class="tok-fn">dependsOn</span>(checkDomainBoundary) }</span></code></pre>
+            </div>
+
+<p data-block="143">把它挂到 <code>check</code> 上，CI 跑单测时就会先跑边界检查。同样的写法可以检查 feature api 模块、可以检查有没有模块误用 <code>api(...)</code>。这几条检查加起来不到一百行，收益是把架构评审的一部分交给编译器。</p>
+
+<h2 data-block="144" id="9">
+              9. 测试：这条边界值钱的地方
+              <a class="anchor" href="#9">链接到此标题</a>
+            </h2>
+
+<figure data-block="145" class="prose-figure"><img src="/images/android-clean-architecture/07-test-seam.webp" alt="有接口边界与没有接口边界的测试" loading="lazy" /></figure>
+
+<blockquote data-block="146"><p>左边是 ViewModel 直接构造 Retrofit 与 Room 的情形，测试要么上 Robolectric，要么 mock 静态；右边是 ViewModel 依赖接口，测试塞一个 fake，纯 JVM 跑完。</p></blockquote>
+
+<p data-block="147">官方对测试替身的立场写在 test doubles 那一页：fake 不需要 mock 框架、轻量，原文是「They are preferred」。理由不是风格，是这一句：</p>
+
+<blockquote data-block="148"><p>When tests have no control over the creation of the systems under test, replacing components for test doubles becomes more involved and requires the architecture of your app to follow a testable design.</p></blockquote>
+
+<p data-block="149">翻译成直白的话：能不能塞 fake，取决于你的类是不是通过构造器拿依赖。这是架构问题，不是测试工具问题。</p>
+
+<p data-block="150">NiA 的 README 把这句话执行得更彻底：</p>
+
+<blockquote data-block="151"><p>In tests, Now in Android notably does not use any mocking libraries. Instead, the production implementations can be replaced with test doubles using Hilt&#x27;s testing APIs ... This results in less brittle tests that may exercise more production code, instead of just verifying specific calls against mocks.</p></blockquote>
+
+<p data-block="152"><code>core/domain</code> 的测试是最干净的例子：</p>
+
+<div data-block="153" class="code">
+              <div class="code__bar">
+                <span class="code__file"></span>
+                <span class="code__lang">KOTLIN</span>
+                <button class="code__copy" type="button" data-copy>
+                  复制到剪贴板
+                </button>
+              </div>
+              <pre><code><span class="line"><span class="tok-kw">class</span> GetFollowableTopicsUseCaseTest {</span>
+<span class="line">    @get<span class="tok-prop">:Rule</span> <span class="tok-kw">val</span> mainDispatcherRule = <span class="tok-fn">MainDispatcherRule</span>()</span>
+<span class="line"></span>
+<span class="line">    <span class="tok-kw">private</span> <span class="tok-kw">val</span> topicsRepository = <span class="tok-fn">TestTopicsRepository</span>()</span>
+<span class="line">    <span class="tok-kw">private</span> <span class="tok-kw">val</span> userDataRepository = <span class="tok-fn">TestUserDataRepository</span>()</span>
+<span class="line">    <span class="tok-kw">private</span> <span class="tok-kw">val</span> useCase = <span class="tok-fn">GetFollowableTopicsUseCase</span>(topicsRepository, userDataRepository)</span>
+<span class="line"></span>
+<span class="line">    @Test</span>
+<span class="line">    <span class="tok-kw">fun</span> <span class="tok-fn">whenNoParams_followableTopicsAreReturnedWithNoSorting</span>() = runTest {</span>
+<span class="line">        <span class="tok-kw">val</span> followableTopics = <span class="tok-fn">useCase</span>()</span>
+<span class="line">        topicsRepository<span class="tok-prop">.sendTopics</span>(testTopics)</span>
+<span class="line">        userDataRepository<span class="tok-prop">.setFollowedTopicIds</span>(<span class="tok-fn">setOf</span>(testTopics[<span class="tok-num">0</span>]<span class="tok-prop">.id</span>, testTopics[<span class="tok-num">2</span>]<span class="tok-prop">.id</span>))</span>
+<span class="line">        <span class="tok-fn">assertEquals</span>(</span>
+<span class="line">            <span class="tok-fn">listOf</span>(</span>
+<span class="line">                <span class="tok-fn">FollowableTopic</span>(testTopics[<span class="tok-num">0</span>], <span class="tok-kw">true</span>),</span>
+<span class="line">                <span class="tok-fn">FollowableTopic</span>(testTopics[<span class="tok-num">1</span>], <span class="tok-kw">false</span>),</span>
+<span class="line">                <span class="tok-fn">FollowableTopic</span>(testTopics[<span class="tok-num">2</span>], <span class="tok-kw">true</span>),</span>
+<span class="line">            ),</span>
+<span class="line">            followableTopics<span class="tok-prop">.first</span>(),</span>
+<span class="line">        )</span>
+<span class="line">    }</span>
+<span class="line">}</span></code></pre>
+            </div>
+
+<p data-block="154">没有 Robolectric，没有 Hilt，没有 mockk。一个构造器、两个 fake、<code>runTest</code>，断言的是输出而不是调用次数。fake 里的 <code>sendTopics</code> 与 <code>setFollowedTopicIds</code> 是测试钩子，用来把状态推到想要的组合。</p>
+
+<p data-block="155"><code>architecture-samples</code> 的组织方式更值得抄：<code>shared-test</code> 是一个独立模块，<code>FakeTaskRepository</code>、<code>FakeTaskDao</code>、<code>FakeNetworkDataSource</code> 都在里面，单元测试与仪器测试都依赖它。fake 在这里是产品代码，可以跨模块复用，测试文件里的内部类装不下它。</p>
+
+<p data-block="156">data 层的测试同样不依赖设备。NiA 的 <code>core/data/src/test</code> 里有 <code>TestNewsResourceDao</code>、<code>TestNiaNetworkDataSource</code>、<code>TestSynchronizer</code>：DAO 与网络源都换成内存实现，同步逻辑在 JVM 上跑。这一层最难测的从来不是逻辑，是依赖；把依赖换成 fake，逻辑就露出来了。</p>
+
+<p data-block="157">官方推荐页给了「最低测试配置」，按层拆开看是这样：</p>
+
+<div data-block="158" class="table-wrap"><table><caption>每一层该测什么</caption><thead><tr><th>层</th><th>测什么</th><th>用什么</th></tr></thead><tbody><tr><td>domain</td><td>组合、排序、分支</td><td>纯 JVM + fake repository</td></tr><tr><td>data</td><td>映射、同步、DAO 与网络契约</td><td>内存 DAO、假网络源、TestDispatcher</td></tr><tr><td>UI</td><td>状态产出、事件处理</td><td>ViewModel 单测 + Compose 测试</td></tr></tbody></table></div>
+
+<p data-block="159">表格里没有「集成测试」这一行。它当然重要，只是它测的是层与层的接缝，替代不了层内测试。官方推荐页把导航测试与 Macrobenchmark 单列，也是同一个意思：不同的问题用不同的尺子。</p>
+
+<p data-block="160">反过来看没有边界的情形：ViewModel 里直接 <code>Retrofit.create()</code>、直接 <code>Room.databaseBuilder()</code>，测试要么起 Robolectric（慢），要么 mock 静态方法（脆）。这不是测试写得不好，是类没有留下替换的口子。</p>
+
+<p data-block="161">一句诚实的限制：接口边界只保证「可替换」，不保证「测得对」。测试里写 <code>verify(repo).getTopics()</code> 这种断言，即使接口在，测的也是实现细节，重构一次就红。官方推荐的 fake 加行为断言，才让边界真正兑现成价值。</p>
+
+<h2 data-block="162" id="10">
+              10. 代价清单
+              <a class="anchor" href="#10">链接到此标题</a>
+            </h2>
+
+<figure data-block="163" class="prose-figure"><img src="/images/android-clean-architecture/08-cost.webp" alt="三层架构的成本随项目形状变化" loading="lazy" /></figure>
+
+<blockquote data-block="164"><p>横轴是业务逻辑的复杂度与复用度，纵轴是净收益。三条线分别是两层、加 domain、加 domain 与多模块。零线以下那段，是引入结构后先付出的成本；交点位置由团队与业务决定，没有固定阈值。</p></blockquote>
+
+<p data-block="165">Clean Architecture 的收益是改业务逻辑容易、边界清楚、可以脱离 Android 测；成本是四样东西。</p>
+
+<p data-block="166"><strong>模块与构建。</strong> 官方 modularization 文档自己列了三个坑：太细碎，每个模块都有构建配置与样板；太粗，又变成单体；太复杂，「It doesn&#x27;t always make sense to modularize your project」。NiA 有三十多个模块，靠 <code>build-logic</code> 里的 convention plugins 才没失控。一个五人的团队照抄这个结构，先花在构建上的时间可能比省下来的多。</p>
+
+<p data-block="167"><strong>映射开销。</strong> samples 里的 <code>ModelMappingExt.kt</code> 是 92 行，六个方向。字段一改，DTO、Entity、external model 三处加映射。Clean Architecture 里这个成本同样存在，只是集中在 mapper 层。官方的做法是「复杂应用才为每层建模型」，推荐页把这条的优先级标成「建议」，措辞是「在复杂应用里为每层创建模型」；反过来说，简单应用不必为每层造一个类。</p>
+
+<p data-block="168"><strong>UseCase 膨胀。</strong> 最典型的翻车是「每个 repository 方法配一个 UseCase」。NiA 自己出过这种事：<code>GetSearchContentsCountUseCase</code> 被维护者在讨论里点名是「useless proxy class」，随后开了 issue #1283，要求改成直接调 repository 接口。今天 <code>core/domain</code> 只剩三个用例，被点名那个已经删掉；但 <code>GetRecentSearchQueriesUseCase</code> 仍然是一次转发，只加了个默认条数。这条线官方也没划得很死，靠每次具体情况判断。</p>
+
+<p data-block="169"><strong>装配与认知。</strong> domain 要接进 Hilt，每个 UseCase 一个构造器；新人要理解「什么时候该有 UseCase」，比理解「三层目录」难。dturner 的迁移实验说明了机械成本：把接口从 data 挪到 domain，大约一小时（PR #1277，标题写着 <code>[DO NOT MERGE]</code>，三天后关闭）。但那一小时挪的是接口，挪不了已经被写进 ViewModel 的业务逻辑；那部分要重新设计。</p>
+
+<figure data-block="170" class="prose-figure"><img src="/images/android-clean-architecture/09-decision.webp" alt="要不要引入 domain 的判据" loading="lazy" /></figure>
+
+<blockquote data-block="171"><p>图里四个问题对应四种信号。前三个回答「是」，就值得一个 UseCase；只回答最后一个「是」，说明它只是个转发。</p></blockquote>
+
+<p data-block="172">判断要不要 domain，用四个具体信号，比「团队大小」这种模糊指标可靠：</p>
+
+<ul data-block="173"><li>同一段业务逻辑被两个以上 ViewModel 各写一遍；</li><li>一个屏幕要 combine 三个以上 repository；</li><li>这段逻辑需要脱离 Android 环境做纯 JVM 单元测试；</li><li>同一份逻辑要给 Wear、TV 或 KMP 复用。</li></ul>
+
+<p data-block="174">四条里一条都不占，两层就够。官方 domain 页给的是同一个判据，只是措辞客气：「use it only when needed」。</p>
+
+<p data-block="175">还有一个判断维度常被忽略：交付形态。如果业务逻辑要同时供手机、Wear、TV 或 KMP 共享，domain 模块的价值会跳一级，因为它可以做成不依赖 Android 的纯 JVM 模块，iOS 与后端也能用同一份规则。dturner 把这条列为 CA 的优点，原话是「plain JVM library modules (which have no Android dependency) ... can be useful in cross-platform apps」。反过来，只有一个 Android 客户端、业务规则主要是表单校验与列表筛选时，把 domain 抽出来只是给每个 CRUD 加一层壳。</p>
+
+<p data-block="176">迁移也不要一步到位。从两层走到三层，比较稳的顺序是：先把 external model 与 repository 接口从 UI 里抽出来，这一步不改模块，只改文件边界；再给需要组合的逻辑建 UseCase，放在 data 或 ui 旁边都可以；等 UseCase 多到值得单独开模块，再切 <code>core:domain</code> 并调整依赖。反过来，先建一个空的 domain 模块再往里填，最常见的结局是它变成第二个 data。</p>
+
+<h2 data-block="177" id="11">
+              11. 常见误读
+              <a class="anchor" href="#11">链接到此标题</a>
+            </h2>
+
+<p data-block="178">按事故现场写，每条给一个可验证的反例。</p>
+
+<p data-block="179"><strong>把 Clean Architecture 当目录模板。</strong> 反例：<code>architecture-templates</code> 的 <code>base</code> 分支只有 58 个文件，<code>data/MyModelRepository.kt</code> 一个文件里同时放接口和 <code>DefaultMyModelRepository</code> 实现，没有 domain。官方认为这是一个合格的起点。三个目录不是规则，依赖方向才是。</p>
+
+<p data-block="180"><strong>把 domain 写成第二个 data。</strong> 反例：<code>GetSearchContentsCountUseCase</code>（issue #1283）。判断方法很简单：去掉这个类，把实现内联回调用点，如果代码更短且没有重复，它就不该存在。</p>
+
+<p data-block="181"><strong>把 Entity 当数据库实体。</strong> Clean Architecture 的 Entity 是最内层的业务对象，最不容易变；Android 的 <code>@Entity</code> 是 Room 的表结构。NiA 把两者分成 <code>NewsResource</code> 与 <code>NewsResourceEntity</code>，samples 分成 <code>Task</code> 与 <code>LocalTask</code>。混用一个类，一次数据库迁移会直接改到业务模型。</p>
+
+<p data-block="182"><strong>把「不依赖框架」理解成「不能用 androidx」。</strong> 官方推荐页限制的是 ViewModel 不要持有 <code>Activity</code>、<code>Context</code>、<code>Resources</code>，不是「domain 不能用协程」。<code>core:domain</code> 用了 <code>kotlinx-coroutines</code> 与 <code>javax.inject</code>，没有用 <code>androidx.*</code>。依赖语言与标准库，和依赖平台框架，是两件事。</p>
+
+<p data-block="183"><strong>把模块化当架构。</strong> 切了三十个模块，feature 之间互相 <code>implementation</code>，依赖图变成网状，比单模块更难改。模块化是执法工具，不是架构本身。先定依赖方向，再决定切几刀。</p>
+
+<p data-block="184"><strong>把「官方没提 Clean Architecture」当成「官方反对」。</strong> 在我翻过的这几页官方文档里，只有 domain 页提了一次，还是提醒定义差异；dturner 在讨论里明确列了 CA 的三条优点，还亲手做了一小时的迁移实验。准确的说法是：官方不把它当默认结构，但承认它在特定场景（跨端共享业务逻辑、业务规则复杂且长期演进）更合适。</p>
+
+<p data-block="185"><strong>把控制流方向当成依赖方向。</strong> Clean Architecture 里两者经常相反：用例调用 <code>UserRepository</code> 接口，控制流向外，源码依赖向内。官方排法里两者同向：UseCase 调用 data 的接口，依赖也指向 data。这不是谁画错了，是取舍不同，一个优先「内层拥有契约」，一个优先「箭头一致、好理解」。判断一个类属于哪一层，看它 import 谁，不看它被谁调用。</p>
+
+<p data-block="186"><strong>把 UseCase 当事务边界。</strong> Clean Architecture 的用例可以编排事务流程，但在 Android 上，数据库事务属于 DAO（Room 的 <code>@Transaction</code>），repository 负责顺序，UseCase 不碰。NiA 的写路径直接调 repository，没有 UseCase 参与，就是这个分工。把跨表写入塞进 UseCase，会让它依赖 DAO，反而把边界弄破。</p>
+
+<p data-block="187"><strong>把 <code>invoke()</code> 当必须。</strong> 官方 domain 页写的是「you can make use case class instances callable as functions」，是可选语法糖。NiA 用了 <code>operator fun invoke</code>，<code>architecture-samples</code> 里根本没有 UseCase。</p>
+
+<h2 data-block="188" id="12">
+              12. 尾声：你选的是哪一层不可变
+              <a class="anchor" href="#12">链接到此标题</a>
+            </h2>
+
+<p data-block="189">回到 2024 年那个讨论。争到最后，双方其实在同一个点上达成了一致：接口与实现分开，比接口放在哪个模块更重要；而「放在哪个模块」取决于你希望哪一层成为不可变的中心。</p>
+
+<p data-block="190">官方把 <code>core:model</code> 与 data 层当作中心。模型是纯 JVM 的，data 不依赖任何层，所以换数据库、换网络库、加一个 Wear 端，都不牵动上层。社区模板把 use case 当作中心。接口在 domain，data 实现它，所以业务规则变化时，改动被关在 domain 里，data 与 UI 不动。</p>
+
+<p data-block="191">两种都能活。真正会出事的是第三种：目录按 Clean Architecture 摆，依赖按「能跑就行」连。domain 里 import 了 Retrofit，ViewModel 里 new 了 Room 数据库，模块图看起来像样，编译器什么都不拦。</p>
+
+<p data-block="192">如果只记一件事：Clean Architecture 在 Android 上的分歧，不在「要不要分层」，在「repository 接口归谁」。这个选择决定了模块图的箭头朝哪边，也决定你下次换网络库时要改几个模块。</p>
+
+<h3 data-block="193" id="section-17">如果明天就要动手</h3>
+
+<p data-block="194">按这个顺序改，成本从低到高，每一步都能单独停下来：</p>
+
+<ol data-block="195"><li>先画出现在的依赖图。<code>./gradlew projects</code> 看模块清单，抽几个关键模块跑 <code>dependencies</code>，或者直接用 Android Studio 的 Module Dependencies 视图。重点找 feature 是否直接依赖了 network 或 database。</li><li>把 repository 接口从实现旁边拆出来。同一个模块、同一个包都行，先只改类型，把 ViewModel 的构造器参数换成接口。行为不变，测试应该全绿。</li><li>给接口写一个 fake，挑一个 ViewModel 或一段组合逻辑，在 JVM 上测通。测试卡住的地方，通常就是你真正的业务逻辑藏在哪。</li><li>只有当第 10 节那四个信号出现时才加 UseCase。加的时候先放在 ui 或 data 旁边，别急着开模块。</li><li>模块化最后做。依赖方向稳定之后再切，切完把第 8 节那个 <code>checkDomainBoundary</code> 任务挂到 CI 上。</li></ol>
+
+<h3 data-block="196" id="section-18">一份阅读顺序</h3>
+
+<p data-block="197">真要读完这些材料，按这个顺序，从抽象到具体：</p>
+
+<ol data-block="198"><li><code>developer.android.com/topic/architecture</code>，只看图 1 与图注，记住箭头是依赖。</li><li>同站 <code>domain-layer</code> 页，读第一段与那句 note，知道官方在跟谁划清界限。</li><li>同站 <code>data-layer</code> 页的 Source of truth 与 Expose APIs 两节。</li><li><code>nowinandroid/docs/ArchitectureLearningJourney.md</code>，读开头的三层定义与那句 note。</li><li><code>nowinandroid/settings.gradle.kts</code> 与 <code>core/domain/README.md</code> 的依赖图，看箭头怎么走。</li><li><code>core/domain</code> 的三个 UseCase，再读 <code>core/data</code> 的 <code>NewsRepository</code> 与 <code>OfflineFirstNewsRepository</code>，看读写两条路径。</li><li><code>architecture-samples</code> 的 <code>ModelMappingExt.kt</code>、<code>Async.kt</code>、<code>TasksViewModel.kt</code>，看没有 domain 时怎么组织。</li><li><code>architecture-templates</code> 的 <code>base</code> 分支，58 个文件，看官方给新项目的最小结构。</li><li>最后读 Discussion #1273 与 PR #1277，看两套排法之间的迁移成本到底是多少。</li></ol>
+
+<p data-block="199">读完这些，再看任何一份「Clean Architecture 模板」，你都能在三分钟内回答三个问题：接口在哪、domain 是否必须、UI 能不能直接依赖 data。答案不同，模板就不同；答案含混，那份模板大概率只是把目录名抄对了。</p>
+
+<h2 data-block="200" id="section-19">
+              附：两套词汇对照
+              <a class="anchor" href="#section-19">链接到此标题</a>
+            </h2>
+
+<div data-block="201" class="table-wrap"><table><caption>Clean Architecture 与 Android 官方架构的术语对照</caption><thead><tr><th>Clean Architecture</th><th>Android 官方</th><th>在代码里长什么样</th></tr></thead><tbody><tr><td>Entity</td><td>external model</td><td><code>NewsResource</code>、<code>Task</code>，纯 Kotlin data class</td></tr><tr><td>Use Case</td><td>domain layer / use case</td><td><code>GetFollowableTopicsUseCase</code>，<code>operator fun invoke</code></td></tr><tr><td>Repository（接口）</td><td>repository（接口，在 data）</td><td><code>NewsRepository</code>、<code>TaskRepository</code></td></tr><tr><td>Interface Adapter</td><td>mapper / ViewModel</td><td><code>asExternalModel()</code>、<code>InterestsUiState</code></td></tr><tr><td>Frameworks &amp; Drivers</td><td>data source / UI 框架</td><td><code>NewsResourceDao</code>、<code>RetrofitNiaNetwork</code>、Compose</td></tr><tr><td>Dependency Rule</td><td>层间单向依赖 + 模块边界</td><td><code>:core:domain → :core:data</code>、<code>implementation</code>、<code>internal</code></td></tr></tbody></table></div>
+
+<h2 data-block="202" id="section-20">
+              附：仓库速查
+              <a class="anchor" href="#section-20">链接到此标题</a>
+            </h2>
+
+<div data-block="203" class="table-wrap"><table><caption>文中引用的官方仓库（星标为 2026-11-29 抓取）</caption><thead><tr><th>仓库</th><th>星标</th><th>读什么</th></tr></thead><tbody><tr><td>architecture-samples</td><td>45.9k</td><td><code>data/</code>、<code>ModelMappingExt.kt</code>、<code>TasksViewModel.kt</code>、<code>shared-test/</code></td></tr><tr><td>nowinandroid</td><td>22.1k</td><td><code>settings.gradle.kts</code>、<code>core:domain</code>、<code>core:data</code>、<code>core:model</code>、<code>docs/</code></td></tr><tr><td>architecture-templates</td><td>3.2k</td><td><code>base</code> 分支的 58 个文件、<code>multimodule</code> 分支</td></tr><tr><td>compose-samples</td><td>23.6k</td><td>UI 与状态管理，不负责架构分层</td></tr></tbody></table></div>
+
+<h2 data-block="204" id="section-21">
+              参考资料
+              <a class="anchor" href="#section-21">链接到此标题</a>
+            </h2>
+
+<ul data-block="205"><li><a href="https://developer.android.com/topic/architecture">Android 官方：应用架构指南</a></li><li><a href="https://developer.android.com/topic/architecture/recommendations">Android 官方：架构建议</a></li><li><a href="https://developer.android.com/topic/architecture/domain-layer">Android 官方：domain 层（网域层）</a></li><li><a href="https://developer.android.com/topic/architecture/data-layer">Android 官方：数据层</a></li><li><a href="https://developer.android.com/topic/architecture/ui-layer">Android 官方：界面层</a></li><li><a href="https://developer.android.com/topic/modularization">Android 官方：模块化</a></li><li><a href="https://developer.android.com/topic/modularization/patterns">Android 官方：模块化模式</a></li><li><a href="https://developer.android.com/training/dependency-injection">Android 官方：依赖项注入</a></li><li><a href="https://developer.android.com/training/testing/fundamentals/test-doubles">Android 官方：测试替身</a></li><li><a href="https://github.com/android/nowinandroid/blob/main/docs/ArchitectureLearningJourney.md">Now in Android：架构学习路线</a></li><li><a href="https://github.com/android/nowinandroid/discussions/1273">Now in Android：Discussion #1273</a></li><li><a href="https://github.com/android/nowinandroid/pull/1277">Now in Android：PR #1277（Clean architecture experiment）</a></li><li><a href="https://github.com/android/nowinandroid/issues/1283">Now in Android：issue #1283（GetSearchContentsCountUseCase should not exist）</a></li><li><a href="https://github.com/android/nowinandroid/pull/1304">Now in Android：PR #1304（文档补丁）</a></li><li><a href="https://github.com/android/architecture-samples">Architecture Samples</a></li><li><a href="https://github.com/android/architecture-templates/tree/base">Architecture Templates（base 分支）</a></li><li><a href="https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html">Robert C. Martin：The Clean Architecture（2012-08-13）</a></li><li><a href="https://github.com/android10/Android-CleanArchitecture">android10/Android-CleanArchitecture（2014）</a></li></ul>
+
+            <div class="post-end">
+              <span class="avatar" aria-hidden="true">🌤️</span>
+              <span>版本口径以官方文档 2026-11 快照、nowinandroid 与 architecture-samples 主干为准。</span>
+            </div>
+          </article>
+        </div>
+
+        <aside class="post-aside">
+          <nav class="toc" aria-label="本页目录">
+            <h4>本页目录</h4>
+            <ol>
+              <li><a href="#1-clean-architecture">1. 把 Clean Architecture 还原成三条约束</a></li><li><a href="#2-domain">2. 官方文档的版本：三层、可选 domain、箭头同向</a></li><li><a href="#3-architecture-samples-domain">3. 官方仓库考古（一）：architecture-samples，一个没有 domain 的旗舰样本</a></li><li><a href="#4-nowinandroid">4. 官方仓库考古（二）：nowinandroid，模块图就是依赖规则</a></li><li><a href="#5">5. 差异清单：两种排法到底差在哪</a></li><li><a href="#6-di">6. 装配：接口归谁，DI 说了算</a></li><li><a href="#7">7. 一次读请求的完整路径</a></li><li><a href="#8">8. 边界怎么变成编译器能检查的东西</a></li><li><a href="#9">9. 测试：这条边界值钱的地方</a></li><li><a href="#10">10. 代价清单</a></li><li><a href="#11">11. 常见误读</a></li><li><a href="#12">12. 尾声：你选的是哪一层不可变</a></li><li><a href="#section-19">附：两套词汇对照</a></li><li><a href="#section-20">附：仓库速查</a></li><li><a href="#section-21">参考资料</a></li>
+            </ol>
+          </nav>
+        </aside>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <svg class="footer__cloud" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 60V38 a100 38 0 0 1 200 0 a100 38 0 0 1 200 0 a100 38 0 0 1 200 0 a100 38 0 0 1 200 0 a100 38 0 0 1 200 0 a100 38 0 0 1 200 0V60Z" fill="currentColor" />
+      </svg>
+      <div class="shell">
+        <div class="footer__bar">
+          <p class="footer__copy">© 2026 潦草地</p>
+          <nav class="footer__nav" aria-label="页脚导航">
+            <a href="/archive">文章</a>
+            <a href="/categories">分类</a>
+            <a href="/#about">关于</a>
+            <a href="/rss.xml">RSS</a>
+          </nav>
+          <p class="footer__sign">奇文共欣赏，疑义相与析</p>
+        </div>
+      </div>
+    </footer>
+
+    <script>
+      (function () {
+        var themeBtn = document.querySelector("[data-theme-toggle]");
+        function syncTheme() {
+          if (!themeBtn) return;
+          var dark = document.documentElement.dataset.theme === "dark";
+          themeBtn.setAttribute("aria-label", dark ? "切换到亮色" : "切换到暗色");
+        }
+        if (themeBtn) {
+          syncTheme();
+          themeBtn.addEventListener("click", function () {
+            var root = document.documentElement;
+            var next = root.dataset.theme === "dark" ? "light" : "dark";
+            // 只在切换的这一瞬间打开颜色过渡，避免影响平时的悬停
+            root.classList.add("is-swapping");
+            window.setTimeout(function () {
+              root.classList.remove("is-swapping");
+            }, 620);
+            root.dataset.theme = next;
+            try {
+              localStorage.setItem("lc-theme", next);
+            } catch (e) {}
+            syncTheme();
+          });
+        }
+
+        var header = document.querySelector("[data-header]");
+        function onScroll() {
+          header.classList.toggle("is-solid", window.scrollY > 24);
+        }
+        window.addEventListener("scroll", onScroll, { passive: true });
+        onScroll();
+
+        // 演示：行宽
+        var demo = document.querySelector("[data-demo]");
+        if (demo) {
+          var stage = demo.querySelector("[data-stage]");
+          var input = demo.querySelector("[data-in]");
+          var out = demo.querySelector("[data-out]");
+          var apply = function () {
+            var n = Number(input.value);
+            stage.style.maxWidth = n + "em";
+            out.textContent = n;
+          };
+          input.addEventListener("input", apply);
+          apply();
+        }
+
+        // 复制
+        document.querySelectorAll("[data-copy]").forEach(function (btn) {
+          var code = btn.closest(".code").querySelector("code");
+          btn.addEventListener("click", function () {
+            var text = code.innerText;
+            var done = function () {
+              btn.textContent = "已复制";
+              setTimeout(function () {
+                btn.textContent = "复制到剪贴板";
+              }, 1500);
+            };
+            if (navigator.clipboard) {
+              navigator.clipboard.writeText(text).then(done, done);
+            } else {
+              done();
+            }
+          });
+        });
+
+        // 目录高亮
+        var links = document.querySelectorAll(".toc a");
+        function spy() {
+          var y = window.scrollY + 160;
+          var current = null;
+          links.forEach(function (a) {
+            var el = document.getElementById(a.getAttribute("href").slice(1));
+            if (el && el.getBoundingClientRect().top + window.scrollY <= y) {
+              current = a;
+            }
+          });
+          links.forEach(function (a) {
+            a.classList.toggle("is-active", a === current);
+          });
+        }
+        window.addEventListener("scroll", spy, { passive: true });
+        spy();
+      })();
+    </script>
+    <script>
+      // 目录高亮：跟随滚动标出当前小节
+      (function () {
+        var links = Array.prototype.slice.call(
+          document.querySelectorAll(".post-aside .toc a")
+        );
+        if (!links.length || !("IntersectionObserver" in window)) return;
+        var byId = {};
+        links.forEach(function (a) {
+          byId[a.getAttribute("href").slice(1)] = a;
+        });
+        var current = null;
+        var obs = new IntersectionObserver(
+          function (entries) {
+            entries.forEach(function (e) {
+              if (!e.isIntersecting) return;
+              var a = byId[e.target.id];
+              if (!a || a === current) return;
+              if (current) current.classList.remove("is-active");
+              a.classList.add("is-active");
+              current = a;
+            });
+          },
+          { rootMargin: "-15% 0px -70% 0px", threshold: 0 }
+        );
+        document.querySelectorAll(".prose h2[id]").forEach(function (h) {
+          obs.observe(h);
+        });
+      })();
+    </script>
+      <script src="/search.js?v=27b032ce" defer></script>
+    <script src="/underline.js?v=f7ae6ff3" defer></script>
+    <script src="/lightbox.js?v=024c90e7" defer></script>
+    <script src="/notes.js?v=6e3335ab" defer></script>
+  </body>
+</html>

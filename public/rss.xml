@@ -5,8 +5,16 @@
     <link>https://draft.run/</link>
     <description>写在草稿纸上的技术笔记：Android、工具与写作。</description>
     <language>zh-CN</language>
-    <lastBuildDate>Sun, 29 Nov 2026 05:01:24 +0000</lastBuildDate>
+    <lastBuildDate>Sun, 29 Nov 2026 05:51:36 +0000</lastBuildDate>
     <atom:link href="https://draft.run/rss.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>从圆圈到分层：Android 官方仓库里的 Clean Architecture</title>
+      <link>https://draft.run/posts/android-clean-architecture</link>
+      <guid isPermaLink="true">https://draft.run/posts/android-clean-architecture</guid>
+      <pubDate>Sun, 29 Nov 2026 09:00:00 +0000</pubDate>
+      <category>Android</category>
+      <description><![CDATA[<p>官方文档、示例仓库与那场争论</p>]]></description>
+    </item>
     <item>
       <title>同一个进程，两个 APK：Android 插件化技术全景</title>
       <link>https://draft.run/posts/android-pluginization</link>
@@ -46,14 +54,6 @@
       <pubDate>Mon, 23 Nov 2026 09:00:00 +0000</pubDate>
       <category>Android</category>
       <description><![CDATA[<p>View 与 Compose 两套测量模型的对照</p>]]></description>
-    </item>
-    <item>
-      <title>一次开机内的 root：Android 临时 Root 的技术链路</title>
-      <link>https://draft.run/posts/android-temp-root</link>
-      <guid isPermaLink="true">https://draft.run/posts/android-temp-root</guid>
-      <pubDate>Mon, 23 Nov 2026 09:00:00 +0000</pubDate>
-      <category>Android</category>
-      <description><![CDATA[<p>不依赖 Bootloader 解锁的内核态提权</p>]]></description>
     </item>
   </channel>
 </rss>
