@@ -496,21 +496,76 @@ def render_search_index(posts):
     return json.dumps(entries, ensure_ascii=False, separators=(",", ":"))
 
 
-def render_body_index(posts):
-    """正文索引：去掉代码块、图片和标记后的纯文本，供搜索深层匹配。
+SHARD_COUNT = 16
+CJK = r"\u4e00-\u9fff"
+ASCII_TOKEN = re.compile(r"[a-z0-9_+.\-]{2,}")
+CJK_CHAR = re.compile("[" + CJK + "]")
 
-    单独一个文件，体积约 400KB，只在用户打开搜索时后台加载。
-    """
-    rows = {}
-    for p in posts:
-        text = p["_body"]
-        text = re.sub(r"```.*?```", " ", text, flags=re.S)
-        text = re.sub(r"!\[[^\]]*\]\([^)]*\)", " ", text)
-        text = re.sub(r"\[([^\]]*)\]\(([^)]*)\)", r"\1", text)
-        text = re.sub(r"[#>*`|_\-]", " ", text)
-        text = re.sub(r"\s+", " ", text).strip()
-        rows[f"/posts/{p['slug']}"] = text
-    return json.dumps(rows, ensure_ascii=False, separators=(",", ":"))
+
+def tokenize(text: str):
+    """返回该文本的全部索引词。规则必须和 static/search.js 保持一致。"""
+    text = text.lower()
+    words = set(ASCII_TOKEN.findall(text))
+    # 中文：单字 + 相邻两字
+    chars = CJK_CHAR.findall(text)
+    words.update(chars)
+    for i in range(len(chars) - 1):
+        # 只有原文里真的相邻才算二元词，避免把跨标点的字拼在一起
+        if text.find(chars[i] + chars[i + 1]) >= 0:
+            words.add(chars[i] + chars[i + 1])
+    return words
+
+
+def shard_of(token: str) -> int:
+    """稳定分片：FNV-1a 取模。前后端用同一套算法。"""
+    h = 2166136261
+    for ch in token:
+        h ^= ord(ch)
+        h = (h * 16777619) & 0xFFFFFFFF
+    return h % SHARD_COUNT
+
+
+def build_search_shards(posts):
+    """倒排索引：token -> 文章序号列表。返回 {分片号: {token: "1,4,9"}}。"""
+    buckets = {}
+    for i, p in enumerate(posts):
+        body = p["_body"]
+        body = re.sub(r"```.*?```", " ", body, flags=re.S)
+        body = re.sub(r"!\[[^\]]*\]\([^)]*\)", " ", body)
+        body = re.sub(r"\[([^\]]*)\]\(([^)]*)\)", r"\1", body)
+        # 标题、副标题、摘要也进正文索引，权重前端另算
+        plain = " ".join(
+            [p.get("title", ""), p.get("dek", ""), p.get("excerpt", ""), body]
+        )
+        for token in tokenize(plain):
+            buckets.setdefault(shard_of(token), {}).setdefault(token, []).append(i)
+
+    shards = {}
+    for shard, tokens in buckets.items():
+        shards[shard] = {
+            token: ",".join(str(n) for n in sorted(set(ids)))
+            for token, ids in tokens.items()
+        }
+    return shards
+
+
+def render_search_meta(posts):
+    """元信息索引：标题、副标题、摘要、标签、小节标题。体积很小，直接内联下载。"""
+    return json.dumps(
+        [
+            {
+                "url": f"/posts/{p['slug']}",
+                "title": p["title"],
+                "dek": p.get("dek", ""),
+                "tag": p.get("tag", ""),
+                "excerpt": p.get("excerpt", ""),
+            }
+            for p in posts
+        ],
+        ensure_ascii=False,
+        separators=(",", ":"),
+    )
+
 
 def render_index(posts):
     tpl = (TEMPLATES / "index.html").read_text(encoding="utf-8")
@@ -763,11 +818,18 @@ def stamp_assets():
 
     # 搜索索引同理：内容一变，URL 就要变
     js = (PUBLIC / "search.js").read_text(encoding="utf-8")
-    for name in ("search.json", "search-body.json"):
-        f = PUBLIC / name
-        if f.exists():
-            ver = hashlib.md5(f.read_bytes()).hexdigest()[:8]
-            js = js.replace(f'"/{name}"', f'"/{name}?v={ver}"')
+    f = PUBLIC / "search.json"
+    if f.exists():
+        ver = hashlib.md5(f.read_bytes()).hexdigest()[:8]
+        js = js.replace('"/search.json"', f'"/search.json?v={ver}"')
+
+    # 分片目录整体算一个哈希，注进 search.js 的 SHARD_V
+    digest = hashlib.md5()
+    shard_dir = PUBLIC / "search-index"
+    if shard_dir.exists():
+        for part in sorted(shard_dir.glob("*.json")):
+            digest.update(part.read_bytes())
+        js = js.replace('var SHARD_V = "";', f'var SHARD_V = "?v={digest.hexdigest()[:8]}";')
     (PUBLIC / "search.js").write_text(js, encoding="utf-8", newline="\n")
 
     print(f"  资源版本：{'、'.join(f'{k}->{v}' for k, v in versions.items())}")
@@ -819,16 +881,31 @@ def main():
             print(f"  ! 分类「{tag}」没有 URL 映射，已用哈希代替；在 build.py 的 TAG_SLUGS 里加一条更可读")
 
     # 搜索索引，前端按需拉取
-    (PUBLIC / "search.json").write_text(render_search_index(posts), encoding="utf-8", newline="\n")
-    body_index = render_body_index(posts)
-    (PUBLIC / "search-body.json").write_text(body_index, encoding="utf-8", newline="\n")
-    body_kb = len(body_index.encode("utf-8")) // 1024
-    print(f"  search.json + search-body.json （{body_kb}KB 正文索引）")
+    meta = render_search_meta(posts)
+    (PUBLIC / "search.json").write_text(meta, encoding="utf-8", newline="\n")
+
+    shards = build_search_shards(posts)
+    shard_dir = PUBLIC / "search-index"
+    shard_dir.mkdir(exist_ok=True)
+    total = 0
+    for shard, payload in sorted(shards.items()):
+        blob = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+        (shard_dir / f"{shard}.json").write_text(blob, encoding="utf-8", newline="\n")
+        total += len(blob.encode("utf-8"))
+    total_kb = total // 1024
+    biggest = max(
+        (len(json.dumps(v, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) for v in shards.values()),
+        default=0,
+    )
+    print(
+        f"  search.json {len(meta.encode('utf-8')) // 1024}KB"
+        f" + search-index/ {len(shards)} 片共 {total_kb}KB（单片最大 {biggest // 1024}KB）"
+    )
     # 提醒阈值：见 PUBLISHING.md「搜索的性能底线」
-    if body_kb >= 900:
-        print(f"  ! 正文索引 {body_kb}KB 已超过 900KB，该考虑分片了（见 PUBLISHING.md）")
-    elif body_kb >= 600:
-        print(f"  · 正文索引 {body_kb}KB，接近 900KB 提醒线")
+    if biggest // 1024 >= 200:
+        print(f"  ! 单片已达 {biggest // 1024}KB，把 SHARD_COUNT 调大一点")
+    elif total_kb >= 2400:
+        print(f"  · 索引总量 {total_kb}KB，考虑把 SHARD_COUNT 从 {SHARD_COUNT} 调大")
     print(f"  archive.html  （全部 {len(posts)} 篇）")
     (PUBLIC / "sitemap.xml").write_text(render_sitemap(posts), encoding="utf-8", newline="\n")
     (PUBLIC / "rss.xml").write_text(render_rss(posts), encoding="utf-8", newline="\n")
