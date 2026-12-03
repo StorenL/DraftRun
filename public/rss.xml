@@ -5,8 +5,16 @@
     <link>https://draft.run/</link>
     <description>写在草稿纸上的技术笔记：Android、工具与写作。</description>
     <language>zh-CN</language>
-    <lastBuildDate>Sun, 29 Nov 2026 11:42:43 +0000</lastBuildDate>
+    <lastBuildDate>Thu, 03 Dec 2026 17:04:08 +0000</lastBuildDate>
     <atom:link href="https://draft.run/rss.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>十六毫秒之内：Android 显示与渲染流程</title>
+      <link>https://draft.run/posts/android-display-render-flow</link>
+      <guid isPermaLink="true">https://draft.run/posts/android-display-render-flow</guid>
+      <pubDate>Fri, 04 Dec 2026 09:00:00 +0000</pubDate>
+      <category>Android</category>
+      <description><![CDATA[<p>从 Choreographer 到 HWC 的一条链</p>]]></description>
+    </item>
     <item>
       <title>从 assembleDebug 到 APK：Android Gradle 插件是怎么工作的</title>
       <link>https://draft.run/posts/android-gradle-plugin</link>
@@ -46,14 +54,6 @@
       <pubDate>Tue, 24 Nov 2026 09:00:00 +0000</pubDate>
       <category>Android</category>
       <description><![CDATA[<p>五类超时、一条证据链</p>]]></description>
-    </item>
-    <item>
-      <title>从会话到常驻：DeepSeek Super-agent 架构拆解</title>
-      <link>https://draft.run/posts/super-agent-architecture</link>
-      <guid isPermaLink="true">https://draft.run/posts/super-agent-architecture</guid>
-      <pubDate>Mon, 23 Nov 2026 09:00:00 +0000</pubDate>
-      <category>Agent</category>
-      <description><![CDATA[<p>常驻 Agent 的模块划分与消息链路</p>]]></description>
     </item>
   </channel>
 </rss>
