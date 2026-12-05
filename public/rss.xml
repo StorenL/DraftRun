@@ -5,8 +5,16 @@
     <link>https://draft.run/</link>
     <description>写在草稿纸上的技术笔记：Android、工具与写作。</description>
     <language>zh-CN</language>
-    <lastBuildDate>Thu, 03 Dec 2026 17:04:08 +0000</lastBuildDate>
+    <lastBuildDate>Sat, 05 Dec 2026 17:28:30 +0000</lastBuildDate>
     <atom:link href="https://draft.run/rss.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>从指尖到 onTouchEvent：Android 输入系统</title>
+      <link>https://draft.run/posts/android-input-system</link>
+      <guid isPermaLink="true">https://draft.run/posts/android-input-system</guid>
+      <pubDate>Sun, 06 Dec 2026 09:00:00 +0000</pubDate>
+      <category>Android</category>
+      <description><![CDATA[<p>触摸事件经过的五段路</p>]]></description>
+    </item>
     <item>
       <title>十六毫秒之内：Android 显示与渲染流程</title>
       <link>https://draft.run/posts/android-display-render-flow</link>
@@ -46,14 +54,6 @@
       <pubDate>Wed, 25 Nov 2026 09:00:00 +0000</pubDate>
       <category>Android</category>
       <description><![CDATA[<p>挂起、作用域与取消的边界</p>]]></description>
-    </item>
-    <item>
-      <title>五秒、十秒、二十秒：Android ANR 的触发原理与分析流程</title>
-      <link>https://draft.run/posts/android-anr-analysis</link>
-      <guid isPermaLink="true">https://draft.run/posts/android-anr-analysis</guid>
-      <pubDate>Tue, 24 Nov 2026 09:00:00 +0000</pubDate>
-      <category>Android</category>
-      <description><![CDATA[<p>五类超时、一条证据链</p>]]></description>
     </item>
   </channel>
 </rss>

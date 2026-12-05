@@ -118,7 +118,7 @@
               <p>
                 大多会是 Android，偶尔也写点别的。希望它能见证自己的成长。 🌱
               </p>
-              <a class="promo__btn" href="/posts/android-display-render-flow">
+              <a class="promo__btn" href="/posts/android-input-system">
                 最近一篇
                 <span aria-hidden="true">
                   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
@@ -185,6 +185,20 @@
           <div id="writing">
             <h2 class="label">Articles and tutorials</h2>
 
+            <article class="post-item">
+              <h3><a href="/posts/android-input-system">从指尖到 onTouchEvent：Android 输入系统</a></h3>
+              <p class="post-item__sub">触摸事件经过的五段路</p>
+              <p class="post-item__excerpt">点了「提交订单」按钮几乎没反应，再点一下页面才滑出来。这一下点击在系统里要走过内核 evdev、InputReader、InputDispatcher、应用的主线程队列，最后才到 onTouchEvent。文中逐段拆开，并指出每一段能卡多久。</p>
+              <a class="readmore" href="/posts/android-input-system">
+                Read more
+                <span class="trail" aria-hidden="true">
+                  <svg class="trail__lead" viewBox="0 0 24 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9h14M11 3l6 6-6 6"/></svg>
+                  <svg class="trail__ghost" viewBox="0 0 11 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l5.5 6L3 15"/></svg>
+                  <svg class="trail__ghost" viewBox="0 0 11 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l5.5 6L3 15"/></svg>
+                  <svg class="trail__ghost" viewBox="0 0 11 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l5.5 6L3 15"/></svg>
+                </span>
+              </a>
+            </article>
             <article class="post-item">
               <h3><a href="/posts/android-display-render-flow">十六毫秒之内：Android 显示与渲染流程</a></h3>
               <p class="post-item__sub">从 Choreographer 到 HWC 的一条链</p>
@@ -255,23 +269,9 @@
                 </span>
               </a>
             </article>
-            <article class="post-item">
-              <h3><a href="/posts/android-anr-analysis">五秒、十秒、二十秒：Android ANR 的触发原理与分析流程</a></h3>
-              <p class="post-item__sub">五类超时、一条证据链</p>
-              <p class="post-item__excerpt">结账页点了提交没反应，几秒后弹出「应用没有响应」。ANR 的超时阈值分五类，每一类记在同一个地方、判据却不同。文中把触发条件、trace 结构、主线程状态和排查顺序连成一条链。</p>
-              <a class="readmore" href="/posts/android-anr-analysis">
-                Read more
-                <span class="trail" aria-hidden="true">
-                  <svg class="trail__lead" viewBox="0 0 24 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9h14M11 3l6 6-6 6"/></svg>
-                  <svg class="trail__ghost" viewBox="0 0 11 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l5.5 6L3 15"/></svg>
-                  <svg class="trail__ghost" viewBox="0 0 11 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l5.5 6L3 15"/></svg>
-                  <svg class="trail__ghost" viewBox="0 0 11 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l5.5 6L3 15"/></svg>
-                </span>
-              </a>
-            </article>
             <div class="showmore-wrap">
               <a class="showmore" href="/archive">
-                全部 13 篇
+                全部 14 篇
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M5 12h13M12.5 5.5 19 12l-6.5 6.5" />
                 </svg>
@@ -290,6 +290,12 @@
             <section>
               <h2 class="label">Popular content</h2>
               <ul class="popular"><li>
+                  <a href="/posts/android-input-system">
+                    <span class="arrow-grow" aria-hidden="true"><svg viewBox="0 0 22 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line class="shaft" x1="1" y1="9" x2="13" y2="9" vector-effect="non-scaling-stroke" /><path class="head" d="M7.5 3L15 9l-7.5 6" /></svg></span>
+                    <span>从指尖到 onTouchEvent：Android 输入系统</span>
+                  </a>
+                </li>
+                <li>
                   <a href="/posts/android-display-render-flow">
                     <span class="arrow-grow" aria-hidden="true"><svg viewBox="0 0 22 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line class="shaft" x1="1" y1="9" x2="13" y2="9" vector-effect="non-scaling-stroke" /><path class="head" d="M7.5 3L15 9l-7.5 6" /></svg></span>
                     <span>十六毫秒之内：Android 显示与渲染流程</span>
@@ -311,12 +317,6 @@
                   <a href="/posts/android-pluginization">
                     <span class="arrow-grow" aria-hidden="true"><svg viewBox="0 0 22 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line class="shaft" x1="1" y1="9" x2="13" y2="9" vector-effect="non-scaling-stroke" /><path class="head" d="M7.5 3L15 9l-7.5 6" /></svg></span>
                     <span>同一个进程，两个 APK：Android 插件化技术全景</span>
-                  </a>
-                </li>
-                <li>
-                  <a href="/posts/android-kotlin-coroutines">
-                    <span class="arrow-grow" aria-hidden="true"><svg viewBox="0 0 22 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line class="shaft" x1="1" y1="9" x2="13" y2="9" vector-effect="non-scaling-stroke" /><path class="head" d="M7.5 3L15 9l-7.5 6" /></svg></span>
-                    <span>让出去，再回来：在 Android 开发里用好 Kotlin 协程</span>
                   </a>
                 </li></ul>
             </section>
