@@ -11,7 +11,7 @@
 
   var SHARD_N = 16;
   // 分片地址的版本串，由构建脚本注入（见 build.py 的 stamp_assets）
-  var SHARD_V = "?v=043ad230";
+  var SHARD_V = "?v=648a7a14";
 
   var data = null;
   var loading = null;
@@ -78,7 +78,7 @@
 
   function load() {
     if (data || loading) return;
-    loading = fetch("/search.json?v=2682bd1f")
+    loading = fetch("/search.json?v=d40ab443")
       .then(function (r) { return r.json(); })
       .then(function (rows) {
         data = rows;

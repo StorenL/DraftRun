@@ -5,8 +5,16 @@
     <link>https://draft.run/</link>
     <description>写在草稿纸上的技术笔记：Android、工具与写作。</description>
     <language>zh-CN</language>
-    <lastBuildDate>Sat, 05 Dec 2026 17:28:30 +0000</lastBuildDate>
+    <lastBuildDate>Sat, 12 Dec 2026 05:12:01 +0000</lastBuildDate>
     <atom:link href="https://draft.run/rss.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>从补丁到复利：Harness 自进化（RSI）的机制与边界</title>
+      <link>https://draft.run/posts/harness-rsi</link>
+      <guid isPermaLink="true">https://draft.run/posts/harness-rsi</guid>
+      <pubDate>Sat, 12 Dec 2026 09:00:00 +0000</pubDate>
+      <category>Agent</category>
+      <description><![CDATA[<p>自进化的机制、证据与失效模式</p>]]></description>
+    </item>
     <item>
       <title>从指尖到 onTouchEvent：Android 输入系统</title>
       <link>https://draft.run/posts/android-input-system</link>
@@ -46,14 +54,6 @@
       <pubDate>Thu, 26 Nov 2026 09:00:00 +0000</pubDate>
       <category>Android</category>
       <description><![CDATA[<p>ClassLoader、资源与组件代理</p>]]></description>
-    </item>
-    <item>
-      <title>让出去，再回来：在 Android 开发里用好 Kotlin 协程</title>
-      <link>https://draft.run/posts/android-kotlin-coroutines</link>
-      <guid isPermaLink="true">https://draft.run/posts/android-kotlin-coroutines</guid>
-      <pubDate>Wed, 25 Nov 2026 09:00:00 +0000</pubDate>
-      <category>Android</category>
-      <description><![CDATA[<p>挂起、作用域与取消的边界</p>]]></description>
     </item>
   </channel>
 </rss>
