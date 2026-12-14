@@ -5,15 +5,15 @@
     <link>https://draft.run/</link>
     <description>写在草稿纸上的技术笔记：Android、工具与写作。</description>
     <language>zh-CN</language>
-    <lastBuildDate>Mon, 14 Dec 2026 14:41:29 +0000</lastBuildDate>
+    <lastBuildDate>Mon, 14 Dec 2026 15:54:48 +0000</lastBuildDate>
     <atom:link href="https://draft.run/rss.xml" rel="self" type="application/rss+xml" />
     <item>
-      <title>从 boot 镜像到 ART 方法：Xposed、LSPosed 与 Magisk 的原理</title>
+      <title>Xposed、LSPosed 与 Magisk 的原理</title>
       <link>https://draft.run/posts/android-xposed-lsposed-magisk</link>
       <guid isPermaLink="true">https://draft.run/posts/android-xposed-lsposed-magisk</guid>
       <pubDate>Mon, 14 Dec 2026 09:00:00 +0000</pubDate>
       <category>Android</category>
-      <description><![CDATA[<p>启动镜像、Zygisk 与 ART 入口</p>]]></description>
+      <description><![CDATA[<p>启动镜像、Zygote 与 ART 方法替换</p>]]></description>
     </item>
     <item>
       <title>从补丁到复利：Harness 自进化（RSI）的机制与边界</title>
