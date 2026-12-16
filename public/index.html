@@ -118,7 +118,7 @@
               <p>
                 大多会是 Android，偶尔也写点别的。希望它能见证自己的成长。 🌱
               </p>
-              <a class="promo__btn" href="/posts/android-xposed-lsposed-magisk">
+              <a class="promo__btn" href="/posts/android-liquid-glass">
                 最近一篇
                 <span aria-hidden="true">
                   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
@@ -185,6 +185,20 @@
           <div id="writing">
             <h2 class="label">Articles and tutorials</h2>
 
+            <article class="post-item">
+              <h3><a href="/posts/android-liquid-glass">液态玻璃（Liquid Glass）的原理与 Android 实现</a></h3>
+              <p class="post-item__sub">一阶光学近似与 AGSL 透镜实现</p>
+              <p class="post-item__excerpt">Apple 公开了 Liquid Glass 的外观和 API，着色器没有公开。文章先用几何光学的一阶近似解释背景为什么会被弯折、厚度变化怎样变成屏幕上的位移，再按 Kyant 的 AndroidLiquidGlass 2.0.2 源码，把圆角矩形 SDF、边缘法线、位移剖面和七点色散逐项对到 Compose 与 AGSL 上。</p>
+              <a class="readmore" href="/posts/android-liquid-glass">
+                Read more
+                <span class="trail" aria-hidden="true">
+                  <svg class="trail__lead" viewBox="0 0 24 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9h14M11 3l6 6-6 6"/></svg>
+                  <svg class="trail__ghost" viewBox="0 0 11 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l5.5 6L3 15"/></svg>
+                  <svg class="trail__ghost" viewBox="0 0 11 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l5.5 6L3 15"/></svg>
+                  <svg class="trail__ghost" viewBox="0 0 11 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l5.5 6L3 15"/></svg>
+                </span>
+              </a>
+            </article>
             <article class="post-item">
               <h3><a href="/posts/android-xposed-lsposed-magisk">Xposed、LSPosed 与 Magisk 的原理</a></h3>
               <p class="post-item__sub">启动镜像、Zygote 与 ART 方法替换</p>
@@ -255,23 +269,9 @@
                 </span>
               </a>
             </article>
-            <article class="post-item">
-              <h3><a href="/posts/android-clean-architecture">从圆圈到分层：Android 官方仓库里的 Clean Architecture</a></h3>
-              <p class="post-item__sub">官方文档、示例仓库与那场争论</p>
-              <p class="post-item__excerpt">2024 年 nowinandroid 的讨论区为一个依赖方向争了十几轮，官方最后把立场压成两句话：domain 层是可选的，而且它依赖 data 层。文中对着官方文档、示例仓库和模块图，把这件事从头理一遍。</p>
-              <a class="readmore" href="/posts/android-clean-architecture">
-                Read more
-                <span class="trail" aria-hidden="true">
-                  <svg class="trail__lead" viewBox="0 0 24 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9h14M11 3l6 6-6 6"/></svg>
-                  <svg class="trail__ghost" viewBox="0 0 11 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l5.5 6L3 15"/></svg>
-                  <svg class="trail__ghost" viewBox="0 0 11 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l5.5 6L3 15"/></svg>
-                  <svg class="trail__ghost" viewBox="0 0 11 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l5.5 6L3 15"/></svg>
-                </span>
-              </a>
-            </article>
             <div class="showmore-wrap">
               <a class="showmore" href="/archive">
-                全部 16 篇
+                全部 17 篇
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M5 12h13M12.5 5.5 19 12l-6.5 6.5" />
                 </svg>
@@ -290,6 +290,12 @@
             <section>
               <h2 class="label">Popular content</h2>
               <ul class="popular"><li>
+                  <a href="/posts/android-liquid-glass">
+                    <span class="arrow-grow" aria-hidden="true"><svg viewBox="0 0 22 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line class="shaft" x1="1" y1="9" x2="13" y2="9" vector-effect="non-scaling-stroke" /><path class="head" d="M7.5 3L15 9l-7.5 6" /></svg></span>
+                    <span>液态玻璃（Liquid Glass）的原理与 Android 实现</span>
+                  </a>
+                </li>
+                <li>
                   <a href="/posts/android-xposed-lsposed-magisk">
                     <span class="arrow-grow" aria-hidden="true"><svg viewBox="0 0 22 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line class="shaft" x1="1" y1="9" x2="13" y2="9" vector-effect="non-scaling-stroke" /><path class="head" d="M7.5 3L15 9l-7.5 6" /></svg></span>
                     <span>Xposed、LSPosed 与 Magisk 的原理</span>
@@ -311,12 +317,6 @@
                   <a href="/posts/android-display-render-flow">
                     <span class="arrow-grow" aria-hidden="true"><svg viewBox="0 0 22 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line class="shaft" x1="1" y1="9" x2="13" y2="9" vector-effect="non-scaling-stroke" /><path class="head" d="M7.5 3L15 9l-7.5 6" /></svg></span>
                     <span>十六毫秒之内：Android 显示与渲染流程</span>
-                  </a>
-                </li>
-                <li>
-                  <a href="/posts/android-gradle-plugin">
-                    <span class="arrow-grow" aria-hidden="true"><svg viewBox="0 0 22 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line class="shaft" x1="1" y1="9" x2="13" y2="9" vector-effect="non-scaling-stroke" /><path class="head" d="M7.5 3L15 9l-7.5 6" /></svg></span>
-                    <span>从 assembleDebug 到 APK：Android Gradle 插件是怎么工作的</span>
                   </a>
                 </li></ul>
             </section>

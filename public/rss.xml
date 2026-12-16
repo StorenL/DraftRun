@@ -5,8 +5,16 @@
     <link>https://draft.run/</link>
     <description>写在草稿纸上的技术笔记：Android、工具与写作。</description>
     <language>zh-CN</language>
-    <lastBuildDate>Mon, 14 Dec 2026 15:54:48 +0000</lastBuildDate>
+    <lastBuildDate>Wed, 16 Dec 2026 14:26:56 +0000</lastBuildDate>
     <atom:link href="https://draft.run/rss.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>液态玻璃（Liquid Glass）的原理与 Android 实现</title>
+      <link>https://draft.run/posts/android-liquid-glass</link>
+      <guid isPermaLink="true">https://draft.run/posts/android-liquid-glass</guid>
+      <pubDate>Wed, 16 Dec 2026 09:00:00 +0000</pubDate>
+      <category>Android</category>
+      <description><![CDATA[<p>一阶光学近似与 AGSL 透镜实现</p>]]></description>
+    </item>
     <item>
       <title>Xposed、LSPosed 与 Magisk 的原理</title>
       <link>https://draft.run/posts/android-xposed-lsposed-magisk</link>
@@ -46,14 +54,6 @@
       <pubDate>Sun, 29 Nov 2026 09:00:00 +0000</pubDate>
       <category>Android</category>
       <description><![CDATA[<p>任务图、变体与最终产物</p>]]></description>
-    </item>
-    <item>
-      <title>从圆圈到分层：Android 官方仓库里的 Clean Architecture</title>
-      <link>https://draft.run/posts/android-clean-architecture</link>
-      <guid isPermaLink="true">https://draft.run/posts/android-clean-architecture</guid>
-      <pubDate>Sun, 29 Nov 2026 09:00:00 +0000</pubDate>
-      <category>Android</category>
-      <description><![CDATA[<p>官方文档、示例仓库与那场争论</p>]]></description>
     </item>
   </channel>
 </rss>

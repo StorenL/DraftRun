@@ -53,15 +53,23 @@ def convert_images(src: Path, slug: str) -> dict:
     for png in sorted(src_dir.glob("*.png")):
         img = Image.open(png).convert("RGB")
         webp = out_dir / (png.stem + ".webp")
+        # 先试无损：线稿/图表很合适，照片类渐变则可能到几百 KB
         img.save(webp, "WEBP", lossless=True, quality=100, method=6)
-        size = webp.stat().st_size
-        if size >= png.stat().st_size * 0.85:
-            img.save(webp, "WEBP", quality=88, method=6)
-            size = webp.stat().st_size
+        lossless = webp.stat().st_size
+        img.save(webp, "WEBP", quality=90, method=6)
+        lossy = webp.stat().st_size
+        # 只有"无损本身就小"才用无损；封面图那种几十倍差距的，宁可 q90
+        if lossless <= 120 * 1024 or lossless <= lossy * 1.3:
+            img.save(webp, "WEBP", lossless=True, quality=100, method=6)
+            size = lossless
+            kind = "无损"
+        else:
+            size = lossy
+            kind = "q90"
         total_png += png.stat().st_size
         total_webp += size
         mapping[png.name] = webp.name
-        print(f"  {png.name:22} {png.stat().st_size // 1024:4d}KB -> {size // 1024:4d}KB")
+        print(f"  {png.name:22} {png.stat().st_size // 1024:4d}KB -> {size // 1024:4d}KB ({kind})")
     if total_png:
         saved = 100 - 100 * total_webp / total_png
         print(f"  合计 {total_png // 1024}KB -> {total_webp // 1024}KB（省 {saved:.0f}%）")
